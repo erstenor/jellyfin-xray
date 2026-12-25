@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>X-Ray labels</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Based on the labelling page of the Castline project (GPL-3.0). -->
+<style>
+:root{--bg:#16181c;--panel:#1f2228;--line:#3a3d44;--text:#e8e8e8;--muted:#a5a9b2;--accent:#4da3ff;--ok:#2f8f5f;--warn:#d9a03f;--none:#5d6373}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;gap:16px;align-items:baseline;padding:10px 16px}
+h1{font-size:17px;margin:0}
+#progress,.help,.role,#message{color:var(--muted)}
+#samples{display:flex;flex-wrap:wrap;gap:4px;padding:0 16px 12px;border-bottom:1px solid var(--line)}
+button{font:inherit;color:var(--text);background:#2a2e36;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+#samples button{min-width:30px;padding:1px 4px;font-size:12px}
+#samples .people{background:var(--ok)}#samples .nobody{background:var(--none)}#samples .unsure{background:var(--warn);color:#000}
+#samples .current{outline:2px solid var(--accent);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:16px;padding:16px}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+#time{font-size:20px;font-weight:600}
+#offset{color:var(--warn);margin-left:8px}
+#frame{display:block;width:100%;min-height:120px;margin:8px 0;background:#000;border-radius:6px}
+#frame.loading{visibility:hidden}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#save{background:#1d66b8;border-color:#1d66b8}
+#cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
+#cast button{padding:4px;border-width:2px;text-align:center}
+#cast [aria-pressed=true]{border-color:#4fe08a;background:#1f3a2c}
+#cast img,#cast .blank{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:#333;color:var(--muted);font-size:12px}
+.role{font-size:12px}
+#notes{width:100%;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;margin-top:8px}
+#message{min-height:1.4em;margin:8px 0}
+</style>
+</head>
+<body>
+<header><h1 id="title">X-Ray labels</h1><span id="progress"></span></header>
+<div id="samples"></div>
+<main>
+<section>
+  <div><span id="time"></span><span id="offset"></span></div>
+  <img id="frame" alt="Frame of the video">
+  <div class="row" id="moves">
+    <button data-move="-5">-5 s</button><button data-move="-2">-2 s</button><button data-move="-1">-1 s</button>
+    <button data-move="0">Sample</button>
+    <button data-move="1">+1 s</button><button data-move="2">+2 s</button><button data-move="5">+5 s</button>
+  </div>
+  <p class="help">Choose everyone from the cast whose face is visible in the <b>sample</b> frame, and ignore extras. The buttons
+  above only help to see who somebody is.</p>
+  <p class="help">Keys: ← → other sample, Enter save and next, N nobody, U unsure, I somebody unknown.</p>
+</section>
+<section>
+  <div class="row">
+    <button id="save">Save and next</button>
+    <button id="nobody">Nobody from the cast</button>
+    <button id="unsure">Unsure</button>
+    <button id="clear">Clear</button>
+  </div>
+  <label><input type="checkbox" id="unidentified"> Also somebody I can't identify</label>
+  <input id="notes" placeholder="Notes (optional)" aria-label="Notes">
+  <p id="message" role="status"></p>
+  <div id="cast"></div>
+</section>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get('token');
+const url = (path, query = {}) => `${path}?${new URLSearchParams({ token, ...query })}`;
+const $ = id => document.getElementById(id);
+const clock = seconds => new Date(Math.floor(seconds) * 1000).toISOString().slice(11, 19);
+let samples = [], current = 0, offset = 0, chosen = new Set();
+
+async function load() {
+  const response = await fetch(url('/labels'));
+  if (!response.ok) throw new Error(await response.text());
+  const labels = await response.json();
+  samples = labels.samples;
+  $('title').textContent = document.title = labels.title;
+  for (const person of labels.cast) {
+    const card = document.createElement('button');
+    card.dataset.person = person.number;
+    const picture = document.createElement(person.hasPortrait ? 'img' : 'div');
+    if (person.hasPortrait) {
+      picture.src = url('/portrait', { person: person.number });
+      picture.alt = '';
+    } else {
+      picture.className = 'blank';
+      picture.textContent = 'No portrait';
+    }
+    const role = document.createElement('div');
+    role.className = 'role';
+    role.textContent = person.role || '';
+    card.append(picture, person.name, role);
+    card.onclick = () => { chosen.delete(person.number) || chosen.add(person.number); draw(); };
+    $('cast').append(card);
+  }
+  samples.forEach((sample, i) => {
+    const button = document.createElement('button');
+    button.textContent = i + 1;
+    button.title = clock(sample.time);
+    button.onclick = () => show(i);
+    $('samples').append(button);
+  });
+  show(Math.max(0, samples.findIndex(sample => sample.state === 'empty')));
+}
+
+function draw() {
+  for (const card of $('cast').children) card.setAttribute('aria-pressed', chosen.has(+card.dataset.person));
+  [...$('samples').children].forEach((button, i) => { button.className = samples[i].state + (i === current ? ' current' : ''); });
+  $('progress').textContent = `${samples.filter(sample => sample.state !== 'empty').length} of ${samples.length} done`;
+}
+
+function drawFrame() {
+  const time = Math.max(0, samples[current].time + offset);
+  $('frame').className = 'loading'; // never show the last frame as if it were this one
+  $('frame').src = url('/frame', { time });
+  $('time').textContent = `Sample ${current + 1}, ${clock(samples[current].time)}`;
+  $('offset').textContent = offset ? `showing ${clock(time)}, not the sample` : '';
+}
+
+function show(index) {
+  current = Math.max(0, Math.min(samples.length - 1, index));
+  offset = 0;
+  const sample = samples[current];
+  chosen = new Set(sample.people);
+  $('notes').value = sample.notes;
+  $('notes').blur(); // so that the keys work again
+  $('unidentified').checked = sample.unidentified;
+  $('message').textContent = { empty: '', people: 'Saved', nobody: 'Saved: nobody from the cast', unsure: 'Saved: unsure' }[sample.state];
+  drawFrame();
+  draw();
+}
+
+async function save(state) {
+  const index = current;
+  if (state === 'people' && !chosen.size) {
+    $('message').textContent = 'Choose somebody first, or use one of the other buttons.';
+    return;
+  }
+  const body = { time: samples[index].time, state, people: [...chosen], unidentified: $('unidentified').checked, notes: $('notes').value };
+  try {
+    const response = await fetch(url('/labels'), { method: 'POST', body: JSON.stringify(body) });
+    if (!response.ok) throw new Error(await response.text());
+    samples[index] = await response.json();
+  } catch (error) {
+    $('message').textContent = `Not saved: ${error.message}`;
+    return;
+  }
+  // Somebody may have moved on while this was being saved.
+  if (index === current) show(state === 'empty' ? index : index + 1); else draw();
+}
+
+$('save').onclick = () => save('people');
+$('nobody').onclick = () => save('nobody');
+$('unsure').onclick = () => save('unsure');
+$('clear').onclick = () => save('empty');
+$('moves').onclick = event => {
+  const move = event.target.dataset.move;
+  if (move === undefined) return;
+  offset = +move ? offset + +move : 0;
+  drawFrame();
+};
+$('frame').onload = () => { $('frame').className = ''; };
+$('frame').onerror = () => { $('message').textContent = 'This frame could not be read.'; };
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || (event.target.id === 'notes' && event.key !== 'Enter')) return;
+  const action = {
+    arrowright: () => show(current + 1),
+    arrowleft: () => show(current - 1),
+    enter: () => save('people'),
+    n: () => save('nobody'),
+    u: () => save('unsure'),
+    i: () => { $('unidentified').checked = !$('unidentified').checked; }
+  }[event.key.toLowerCase()];
+  if (action) {
+    event.preventDefault();
+    action();
+  }
+});
+load().catch(error => { $('message').textContent = error.message; });
+</script>
+</body>
+</html>

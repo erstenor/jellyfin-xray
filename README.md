@@ -128,6 +128,37 @@ Needs the .NET 9 and .NET 10 SDKs and ffmpeg 7 or newer.
 3. Open `report.html` in the output folder. Each row is one detected person, and every picture in a row should be the
    same face. Grey rows would be hidden from viewers. `xray.json` holds the raw result.
 
+## Measure how accurate it is
+
+The report shows wrong names, but not people who were missed. To count both, say who is really on screen at random
+moments, then compare results with that. Labelling needs only the video and the portraits folder from above.
+
+1. Start the labelling page, and open the address it prints:
+
+   ```
+   dotnet run -c Release --project src/XRay.Cli -- label <video> <portraits-folder> <labels.csv>
+   ```
+
+   It shows 40 random frames (change that with `--samples=`) beside the cast. Choose everyone whose face is visible.
+   Each answer is saved at once, so you can stop and carry on later with the same command. Only this computer can open
+   the page unless you add `--network`.
+2. Compare one or more results with the labels:
+
+   ```
+   dotnet run -c Release --project src/XRay.Cli -- evaluate <labels.csv> <xray.json> [<another.json> ...]
+   ```
+
+   These can be the tool's `xray.json` or the plugin's `<name>.xray.json`.
+
+- **Precision** is how many of the names were right. **Recall** is how many of the people on screen were named. Wrong and
+  missed names are listed with their times.
+- Names on faces are what to compare between models or settings. The list viewers see is counted separately, because it
+  keeps people for a while after their face is gone.
+- One mistake weighs heavily in a small sample. Use several titles, and 40 samples or more of each.
+- Moments in an intro or recap that the plugin skipped count as missed.
+- Labels from [Castline](https://github.com/erstenor/castline) work too. That tool can show a model's guess while
+  labelling, so labels made after seeing one are also counted apart.
+
 ## How it works
 
 1. If Jellyfin has trickplay images for a title (the pictures shown while scrubbing), they give a rough result in under

@@ -5,6 +5,9 @@
     <AssemblyName>xray</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="label.html" LogicalName="label.html" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../XRay.Core/XRay.Core.csproj" />
     <PackageReference Include="Intel.ML.OnnxRuntime.EP.OpenVINO" Version="1.9.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />

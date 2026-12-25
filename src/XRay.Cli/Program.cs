@@ -10,19 +10,7 @@ using XRay.Core.Imaging;
 using XRay.Core.Media;
 using XRay.Core.Models;
 
-// Development tool: runs the pipeline on one file without a Jellyfin server.
-var useGpu = !args.Contains("--cpu");
-args = args.Where(arg => arg != "--cpu").ToArray();
-var trickplay = args.FirstOrDefault(arg => arg.StartsWith("--trickplay=", StringComparison.Ordinal))?["--trickplay=".Length..];
-args = args.Where(arg => !arg.StartsWith("--trickplay=", StringComparison.Ordinal)).ToArray();
-if (args.Length < 3)
-{
-    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
-    Console.Error.WriteLine("Uses an Intel GPU on Linux when there is one; --cpu turns that off.");
-    Console.Error.WriteLine("Portraits are named after the person. Prefix with a number for billing order: \"01 Cary Grant.jpg\".");
-    return 2;
-}
-
+// Development tool: runs the pipeline on one file without a Jellyfin server, and measures results.
 using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -30,15 +18,32 @@ Console.CancelKeyPress += (_, e) =>
     cancellation.Cancel();
 };
 
+switch (args)
+{
+    case ["label", .. var rest]:
+        return await LabelCommand.RunAsync(rest, cancellation.Token);
+    case ["evaluate", .. var rest]:
+        return EvaluateCommand.Run(rest);
+}
+
+var useGpu = !args.Contains("--cpu");
+args = args.Where(arg => arg != "--cpu").ToArray();
+var trickplay = args.FirstOrDefault(arg => arg.StartsWith("--trickplay=", StringComparison.Ordinal))?["--trickplay=".Length..];
+args = args.Where(arg => !arg.StartsWith("--trickplay=", StringComparison.Ordinal)).ToArray();
+if (args.Length < 3)
+{
+    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
+    Console.Error.WriteLine("       xray label ...     says who is really on screen, on a web page");
+    Console.Error.WriteLine("       xray evaluate ...  measures results against those labels");
+    Console.Error.WriteLine("Uses an Intel GPU on Linux when there is one; --cpu turns that off.");
+    Console.Error.WriteLine("Portraits are named after the person. Prefix with a number for billing order: \"01 Cary Grant.jpg\".");
+    return 2;
+}
+
 var logger = new ConsoleLogger();
 using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
 var models = await new ModelStore(args[2], http, logger).EnsureAsync(cancellation.Token);
-string[] imageTypes = [".jpg", ".jpeg", ".png", ".webp"];
-var cast = Directory.GetFiles(args[1])
-    .Where(path => imageTypes.Contains(Path.GetExtension(path).ToLowerInvariant()))
-    .Order(StringComparer.Ordinal)
-    .Select(path => new CastMember(Path.GetFileNameWithoutExtension(path).TrimStart("0123456789 ".ToCharArray()), null, null, null, [path]))
-    .ToList();
+var cast = PortraitFolder.Read(args[1]).Select(p => new CastMember(p.Name, null, null, null, [p.Path])).ToList();
 
 var renderNode = useGpu && Directory.Exists("/dev/dri") ? Directory.GetFiles("/dev/dri", "renderD*").Order().FirstOrDefault() : null;
 using var analyzer = (renderNode is null ? null : OnnxFaceAnalyzer.TryCreateOnGpu(models, OpenVINOEp.GetLibraryPath(), logger, Environment.ProcessorCount))
