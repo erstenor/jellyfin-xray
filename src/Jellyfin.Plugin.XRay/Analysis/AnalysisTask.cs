@@ -270,21 +270,49 @@ public class AnalysisTask(
         http.Timeout = Timeout.InfiniteTimeSpan;
         var downloads = new DownloadReporter(status);
         var models = await new ModelStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
-        if (!settings.UseGpu || renderNode is null || !OpenVinoStore.IsSupported)
+        if (!settings.UseGpu || !OpenVinoStore.IsSupported)
         {
             return new OnnxFaceAnalyzer(models);
         }
 
-        if (!RenderNodes.AnyMayBeIntel())
+        var program = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "xray-gpu");
+
+        // NVIDIA first: such a card is far faster than any Intel GPU likely beside it. It needs no render node, which
+        // Docker often doesn't pass for NVIDIA.
+        if (NvidiaGpus.Find() is { } nvidia)
         {
-            logger.LogInformation("Recognising faces on the CPU: only Intel GPUs are supported for this, and there is none");
+            if (nvidia.Problem is not null)
+            {
+                logger.LogWarning("Not recognising faces on the NVIDIA card: {Problem}", nvidia.Problem);
+            }
+            else
+            {
+                try
+                {
+                    var libraries = await new CudaStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+                    var environment = new Dictionary<string, string>
+                    {
+                        ["LD_LIBRARY_PATH"] = libraries + (Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { Length: > 0 } path ? ":" + path : string.Empty)
+                    };
+                    return await GpuFaceAnalyzer.StartAsync(program, models, libraries, () => new OnnxFaceAnalyzer(models), logger, cancellationToken, environment).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    logger.LogWarning(ex, "NVIDIA GPU support could not be installed, recognising faces on the CPU");
+                    return new OnnxFaceAnalyzer(models);
+                }
+            }
+        }
+
+        if (renderNode is null || !RenderNodes.AnyMayBeIntel())
+        {
+            logger.LogInformation("Recognising faces on the CPU: this needs an Intel or NVIDIA GPU, and none is usable");
             return new OnnxFaceAnalyzer(models);
         }
 
         try
         {
             var library = await new OpenVinoStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
-            var program = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "xray-gpu");
             return await GpuFaceAnalyzer.StartAsync(program, models, library, () => new OnnxFaceAnalyzer(models), logger, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
@@ -303,9 +331,10 @@ public class AnalysisTask(
             return null;
         }
 
+        // NVIDIA's nodes cannot decode through VAAPI, so only a device the admin chose is tried on them.
         var encoding = serverConfiguration.GetEncodingOptions();
         return new[] { encoding.VaapiDevice, encoding.QsvDevice }
-            .Concat(present)
+            .Concat(present.Where(node => !RenderNodes.IsNvidia(node)))
             .FirstOrDefault(File.Exists);
     }
 

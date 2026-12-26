@@ -44,6 +44,7 @@ public class DiagnosticsReport(
         Line(text, "Libraries chosen", settings.LibraryIds.Length.ToString(CultureInfo.InvariantCulture));
         Line(text, "Use the GPU", $"{YesNo(settings.UseGpu)}; Jellyfin's hardware acceleration: {Try(() => serverConfiguration.GetEncodingOptions().HardwareAccelerationType.ToString())}");
         Line(text, "GPUs", Try(Gpus));
+        Line(text, "NVIDIA GPU support", Try(() => Nvidia(xray)));
         Line(text, "Intel GPU support", $"possible here: {YesNo(OpenVinoStore.IsSupported)}; downloaded: {YesNo(Directory.Exists(Path.Combine(xray, "models")) && Directory.EnumerateDirectories(Path.Combine(xray, "models"), "openvino-*").Any())}");
         Line(text, "Face models downloaded", YesNo(Directory.Exists(Path.Combine(xray, "models")) && Directory.EnumerateFiles(Path.Combine(xray, "models"), "*.onnx").Any()));
         Line(text, "TMDB key", string.IsNullOrWhiteSpace(settings.TmdbKey) ? (tmdbKey.Find(settings) is null ? "none" : "from the TMDb plugin") : "in X-Ray's settings");
@@ -78,6 +79,18 @@ public class DiagnosticsReport(
         => text.AppendLine(CultureInfo.InvariantCulture, $"- **{name}:** {value}");
 
     private static string YesNo(bool value) => value ? "yes" : "no";
+
+    private static string Nvidia(string xray)
+    {
+        if (NvidiaGpus.Find() is not { } card)
+        {
+            return "no NVIDIA card found";
+        }
+
+        var models = Path.Combine(xray, "models");
+        var downloaded = Directory.Exists(models) && Directory.EnumerateDirectories(models, "cuda-*").Any(path => !path.EndsWith(".tmp", StringComparison.Ordinal));
+        return $"driver {card.Driver ?? "unknown"}; {card.Problem ?? "usable"}; downloaded: {YesNo(downloaded)}";
+    }
 
     private static string Gpus()
     {
