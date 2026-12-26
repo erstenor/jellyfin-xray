@@ -50,7 +50,7 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
 
         UsesGpu = gpu is not null;
         Models = models.Models;
-        _detector = Models == FaceModels.Free ? new YuNetDetector(models.Detector, _options) : new ScrfdDetector(models.Detector, _options);
+        _detector = Models.Id == FaceModels.Free.Id ? new YuNetDetector(models.Detector, _options) : new ScrfdDetector(models.Detector, _options);
         _embedder = new ArcFaceEmbedder(models.Embedder, _options);
     }
 

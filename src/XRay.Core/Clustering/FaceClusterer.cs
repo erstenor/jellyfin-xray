@@ -10,11 +10,10 @@ namespace XRay.Core.Clustering;
 /// brings the result closer to a third than the nearer of the pair was; forbidding conflicting merges keeps
 /// that property.
 /// </remarks>
-/// <param name="strangerSimilarity">As in <see cref="FaceModels"/>.</param>
-public sealed class FaceClusterer(float strangerSimilarity = 0)
+public sealed class FaceClusterer
 {
     /// <summary>Mean similarity below which clusters stay apart.</summary>
-    public float MinSimilarity { get; init; } = 0.35f + strangerSimilarity;
+    public float MinSimilarity { get; init; } = 0.35f;
 
     public IReadOnlyList<FaceCluster> Cluster(IReadOnlyList<FaceSighting> sightings)
     {

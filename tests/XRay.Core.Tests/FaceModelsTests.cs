@@ -131,7 +131,7 @@ public sealed class FaceModelsTests : IDisposable
 
     private static string Hash(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
 
-    private static FaceModels Models(ModelFile detector, ModelFile embedder) => new("test", "Test", detector, embedder, 10);
+    private static FaceModels Models(ModelFile detector, ModelFile embedder) => new("test", "Test", detector, embedder, 10, 0.35f);
 
     private async Task<ModelPaths> EnsureAsync(FakeWeb web, FaceModels models)
     {

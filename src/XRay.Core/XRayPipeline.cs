@@ -219,7 +219,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
             })
             .ToList();
         var scenes = new SceneDetector().Detect(spans, frames.Select(f => f.Look).ToList());
-        var clusters = new FaceClusterer(analyzer.Models.StrangerSimilarity).Cluster(sightings);
+        var clusters = new FaceClusterer { MinSimilarity = analyzer.Models.GroupSimilarity }.Cluster(sightings);
         var labels = await LabelAsync(request, references, clusters, cancellationToken).ConfigureAwait(false);
 
         logger.LogInformation(

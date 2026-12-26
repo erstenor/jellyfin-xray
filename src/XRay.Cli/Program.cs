@@ -15,13 +15,21 @@ var useGpu = !args.Contains("--cpu");
 args = args.Where(arg => arg != "--cpu").ToArray();
 var faceModels = args.Contains("--free-models") ? FaceModels.Free : FaceModels.InsightFace;
 args = args.Where(arg => arg != "--free-models").ToArray();
+var makeReport = !args.Contains("--no-report");
+args = args.Where(arg => arg != "--no-report").ToArray();
+faceModels = faceModels with
+{
+    GroupSimilarity = TakeNumber("--group-similarity=") ?? faceModels.GroupSimilarity,
+    StrangerSimilarity = TakeNumber("--stranger-similarity=") ?? faceModels.StrangerSimilarity
+};
 var trickplay = args.FirstOrDefault(arg => arg.StartsWith("--trickplay=", StringComparison.Ordinal))?["--trickplay=".Length..];
 args = args.Where(arg => !arg.StartsWith("--trickplay=", StringComparison.Ordinal)).ToArray();
 if (args.Length < 3)
 {
-    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--free-models] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
+    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--no-report] [--free-models] [--group-similarity=<number>] [--stranger-similarity=<number>] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
     Console.Error.WriteLine("Uses an Intel GPU on Linux when there is one; --cpu turns that off.");
     Console.Error.WriteLine("Uses InsightFace's models, which are for non-commercial use only; --free-models uses YuNet and AuraFace.");
+    Console.Error.WriteLine("The two similarities replace the cut-offs of those models. Trying others in the same output folder does not read the video again.");
     Console.Error.WriteLine("Portraits are named after the person. Prefix with a number for billing order: \"01 Cary Grant.jpg\".");
     return 2;
 }
@@ -68,12 +76,22 @@ if (args.Length > 3)
     Directory.CreateDirectory(args[3]);
     var json = JsonSerializer.Serialize(document, XRayDocument.JsonOptions);
     await File.WriteAllTextAsync(Path.Combine(args[3], "xray.json"), json, cancellation.Token);
-    var report = Path.Combine(args[3], "report.html");
-    await File.WriteAllTextAsync(report, await HtmlReport.CreateAsync(args[0], document, cancellation.Token), cancellation.Token);
-    Console.WriteLine($"Report: {Path.GetFullPath(report)}");
+    if (makeReport)
+    {
+        var report = Path.Combine(args[3], "report.html");
+        await File.WriteAllTextAsync(report, await HtmlReport.CreateAsync(args[0], document, cancellation.Token), cancellation.Token);
+        Console.WriteLine($"Report: {Path.GetFullPath(report)}");
+    }
 }
 
 return 0;
+
+float? TakeNumber(string option)
+{
+    var given = args.FirstOrDefault(arg => arg.StartsWith(option, StringComparison.Ordinal));
+    args = args.Where(arg => arg != given).ToArray();
+    return given is null ? null : float.Parse(given[option.Length..], CultureInfo.InvariantCulture);
+}
 
 static ThumbnailSheets ReadTrickplay(string folder)
 {
