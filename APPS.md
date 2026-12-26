@@ -24,6 +24,7 @@ the work was done, and may fall behind it.
 **Status:** works. The overlay is part of the plugin, so nothing else needs installing.
 
 The panel shows at the top right of the web player whenever the controls are visible or playback is paused.
+An X-Ray button in the controls turns it on and off, remembered for each user in that browser.
 
 <!-- Screenshot -->
 

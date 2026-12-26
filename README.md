@@ -46,6 +46,12 @@ for 10.11 instead, which should work but is not tested there: update Jellyfin to
 
 Turning on **trickplay** for a library in Jellyfin gives its titles a rough X-Ray much sooner.
 
+## Turn it off while watching
+
+The X-Ray button (cards with a person on them) in the web player's controls hides the list, and shows it again. Your
+choice is remembered for you in that browser; other users and other devices keep their own. Titles without X-Ray have no
+button.
+
 ## Recognise more people
 
 X-Ray can only name people in Jellyfin's cast list, and Jellyfin keeps just the first 15 for each title. **Raising that
