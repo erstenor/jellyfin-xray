@@ -294,12 +294,18 @@ public class AnalysisTask(
                     {
                         ["LD_LIBRARY_PATH"] = libraries + (Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { Length: > 0 } path ? ":" + path : string.Empty)
                     };
-                    return await GpuFaceAnalyzer.StartAsync(program, models, libraries, () => new OnnxFaceAnalyzer(models), logger, cancellationToken, environment).ConfigureAwait(false);
+                    var onNvidia = await GpuFaceAnalyzer.StartAsync(program, models, libraries, () => new OnnxFaceAnalyzer(models), logger, cancellationToken, environment).ConfigureAwait(false);
+                    if (onNvidia.UsesGpu)
+                    {
+                        return onNvidia;
+                    }
+
+                    // It said why. An Intel GPU beside it is still better than the CPU.
+                    onNvidia.Dispose();
                 }
                 catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
                 {
-                    logger.LogWarning(ex, "NVIDIA GPU support could not be installed, recognising faces on the CPU");
-                    return new OnnxFaceAnalyzer(models);
+                    logger.LogWarning(ex, "NVIDIA GPU support could not be installed");
                 }
             }
         }
