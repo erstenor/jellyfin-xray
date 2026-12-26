@@ -39,18 +39,20 @@ public sealed class GpuFaceAnalyzer : IFaceAnalyzer
     /// <param name="createFallback">Makes the analyzer to use if the GPU cannot be used.</param>
     /// <param name="logger">Told which of the two is in use.</param>
     /// <param name="cancellationToken">Stops the program while it starts.</param>
+    /// <param name="environment">Variables to set for the program only, such as where NVIDIA's libraries are.</param>
     public static async Task<GpuFaceAnalyzer> StartAsync(
         string program,
         ModelPaths models,
         string providerLibrary,
         Func<IFaceAnalyzer> createFallback,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var analyzer = new GpuFaceAnalyzer(createFallback, logger);
         try
         {
-            await Task.Run(() => analyzer.Start(program, [models.Detector, models.Embedder, providerLibrary], cancellationToken), CancellationToken.None).ConfigureAwait(false);
+            await Task.Run(() => analyzer.Start(program, [models.Detector, models.Embedder, providerLibrary], environment, cancellationToken), CancellationToken.None).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return analyzer;
         }
@@ -107,7 +109,7 @@ public sealed class GpuFaceAnalyzer : IFaceAnalyzer
         }
     }
 
-    private void Start(string program, string[] arguments, CancellationToken cancellationToken)
+    private void Start(string program, string[] arguments, IReadOnlyDictionary<string, string>? environment, CancellationToken cancellationToken)
     {
         try
         {
@@ -127,6 +129,11 @@ public sealed class GpuFaceAnalyzer : IFaceAnalyzer
 
             // The point of the separate program: the driver crashes with the allocator Jellyfin's Docker image preloads.
             info.Environment.Remove("LD_PRELOAD");
+            foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+            {
+                info.Environment[name] = value;
+            }
+
             var process = new Process { StartInfo = info };
             process.ErrorDataReceived += (_, line) =>
             {

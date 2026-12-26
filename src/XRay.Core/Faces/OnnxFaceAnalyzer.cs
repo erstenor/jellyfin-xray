@@ -36,7 +36,8 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
     {
     }
 
-    private OnnxFaceAnalyzer(ModelPaths models, int threads, OrtEpDevice? gpu)
+    /// <param name="addGpu">Adds the GPU's execution provider, or null for the CPU only.</param>
+    private OnnxFaceAnalyzer(ModelPaths models, int threads, Action<SessionOptions>? addGpu)
     {
         _options = new SessionOptions
         {
@@ -48,14 +49,19 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
 
         // Idle worker threads spin by default, which would burn CPU that playback needs.
         _options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
-        if (gpu is not null)
+        try
         {
-            _options.AppendExecutionProvider(OrtEnv.Instance(), [gpu], new Dictionary<string, string>());
+            addGpu?.Invoke(_options);
+            UsesGpu = addGpu is not null;
+            _detector = new ScrfdDetector(models.Detector, _options);
+            _embedder = new ArcFaceEmbedder(models.Embedder, _options);
         }
-
-        UsesGpu = gpu is not null;
-        _detector = new ScrfdDetector(models.Detector, _options);
-        _embedder = new ArcFaceEmbedder(models.Embedder, _options);
+        catch
+        {
+            _detector?.Dispose();
+            _options.Dispose();
+            throw;
+        }
     }
 
     public bool UsesGpu { get; }
@@ -74,7 +80,8 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
         {
             if (GpuProvider.FindDevice(providerLibrary) is { } device)
             {
-                analyzer = new OnnxFaceAnalyzer(models, threads, device);
+                analyzer = new OnnxFaceAnalyzer(
+                    models, threads, options => options.AppendExecutionProvider(OrtEnv.Instance(), [device], new Dictionary<string, string>()));
                 analyzer.WarmUp();
                 logger.LogInformation("Recognising faces on the GPU with {Provider}", device.EpName);
                 return analyzer;
@@ -89,6 +96,39 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Uses the first NVIDIA card through ONNX Runtime's CUDA build, otherwise returns null. That build must be the
+    /// ONNX Runtime loaded in this process, with CUDA's libraries on the loader's path, as xray-gpu arranges.
+    /// </summary>
+    public static OnnxFaceAnalyzer? TryCreateOnCuda(ModelPaths models, ILogger logger, int threads = 0)
+    {
+        OnnxFaceAnalyzer? analyzer = null;
+        try
+        {
+            analyzer = new OnnxFaceAnalyzer(models, threads, options =>
+            {
+                using var cuda = new OrtCUDAProviderOptions();
+                cuda.UpdateOptions(new Dictionary<string, string>
+                {
+                    ["device_id"] = "0",
+                    // The exhaustive default tries every algorithm for each new frame size, which costs more than it
+                    // saves on two small models.
+                    ["cudnn_conv_algo_search"] = "HEURISTIC"
+                });
+                options.AppendExecutionProvider_CUDA(cuda);
+            });
+            analyzer.WarmUp();
+            logger.LogInformation("Recognising faces on the GPU with CUDA");
+            return analyzer;
+        }
+        catch (Exception ex) when (ex is OnnxRuntimeException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            analyzer?.Dispose();
+            logger.LogWarning(ex, "The NVIDIA card could not run the face models");
+            return null;
+        }
     }
 
     public Task<IReadOnlyList<DetectedFace>> AnalyzeAsync(RgbFrame frame, CancellationToken cancellationToken)
