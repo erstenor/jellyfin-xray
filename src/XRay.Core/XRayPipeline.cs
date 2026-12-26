@@ -219,7 +219,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
             })
             .ToList();
         var scenes = new SceneDetector().Detect(spans, frames.Select(f => f.Look).ToList());
-        var clusters = new FaceClusterer().Cluster(sightings);
+        var clusters = new FaceClusterer(analyzer.Models.StrangerSimilarity).Cluster(sightings);
         var labels = await LabelAsync(request, references, clusters, cancellationToken).ConfigureAwait(false);
 
         logger.LogInformation(
@@ -257,10 +257,10 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
         IReadOnlyList<FaceCluster> clusters,
         CancellationToken cancellationToken)
     {
-        var labels = new CastLabeller().Label(clusters, references);
+        var labels = new CastLabeller(analyzer.Models.StrangerSimilarity).Label(clusters, references);
         return request.MorePortraits is { } find
             && await AddPortraitsAsync(request.Cast, references, clusters, labels, find, cancellationToken).ConfigureAwait(false) is { } better
-            ? new CastLabeller().Label(clusters, better)
+            ? new CastLabeller(analyzer.Models.StrangerSimilarity).Label(clusters, better)
             : labels;
     }
 
@@ -390,7 +390,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
             .Select(i => (Index: i, Likeness: known.TryGetValue(i, out var embeddings)
                 ? doubtful.Max(c => embeddings.Max(e => (double)VectorMath.Dot(c.Embedding, e)))
                 : double.MaxValue))
-            .Where(c => c.Likeness >= MinLikeness)
+            .Where(c => c.Likeness >= MinLikeness + analyzer.Models.StrangerSimilarity)
             .OrderByDescending(c => c.Likeness)
             .Take(MaxLookedUp)
             .ToList();
@@ -402,7 +402,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
             foreach (var embedding in await EmbedPortraitsAsync(cast[index].Name, paths, cancellationToken).ConfigureAwait(false))
             {
                 // Some pictures are filed under the wrong person. The first one has to be trusted.
-                if (embeddings.Count == 0 || embeddings.Max(e => (double)VectorMath.Dot(e, embedding)) >= MinPortraitLikeness)
+                if (embeddings.Count == 0 || embeddings.Max(e => (double)VectorMath.Dot(e, embedding)) >= MinPortraitLikeness + analyzer.Models.StrangerSimilarity)
                 {
                     embeddings.Add(embedding);
                     added++;

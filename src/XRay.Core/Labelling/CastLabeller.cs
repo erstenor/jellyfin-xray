@@ -9,16 +9,17 @@ public sealed record CastReference(int CastIndex, IReadOnlyList<float[]> Embeddi
 public readonly record struct ClusterLabel(int CastIndex, double Similarity, double Confidence);
 
 /// <summary>Names clusters using only this title's cast.</summary>
-public sealed class CastLabeller
+/// <param name="strangerSimilarity">As in <see cref="Faces.FaceModels"/>.</param>
+public sealed class CastLabeller(double strangerSimilarity = 0)
 {
     /// <summary>Similarity to a portrait below which a cluster stays unnamed.</summary>
-    public double MinSimilarity { get; init; } = 0.25;
+    public double MinSimilarity { get; init; } = 0.25 + strangerSimilarity;
 
     /// <summary>Similarity needed to add a further cluster to someone who already has one.</summary>
-    public double MinExtraSimilarity { get; init; } = 0.32;
+    public double MinExtraSimilarity { get; init; } = 0.32 + strangerSimilarity;
 
     /// <summary>Similarity needed to join an already named cluster, when no portrait matches.</summary>
-    public double MinAdoptionSimilarity { get; init; } = 0.25;
+    public double MinAdoptionSimilarity { get; init; } = 0.25 + strangerSimilarity;
 
     /// <summary>How much closer that named cluster must be than anyone else in the film.</summary>
     public double MinAdoptionMargin { get; init; } = 0.1;
@@ -88,7 +89,7 @@ public sealed class CastLabeller
         ClusterLabel CreateLabel(int c, int p)
         {
             var runnerUp = Enumerable.Range(0, cast.Count).Where(o => o != p).Select(o => similarity[c, o]).DefaultIfEmpty(0).Max();
-            return new ClusterLabel(cast[p].CastIndex, similarity[c, p], Confidence(similarity[c, p], similarity[c, p] - runnerUp));
+            return new ClusterLabel(cast[p].CastIndex, similarity[c, p], Confidence(similarity[c, p] - strangerSimilarity, similarity[c, p] - runnerUp));
         }
     }
 
@@ -134,7 +135,7 @@ public sealed class CastLabeller
             if (best.Similarity >= MinAdoptionSimilarity && margin >= MinAdoptionMargin && !sharesFrame)
             {
                 // No surer than the name it is borrowing.
-                var confidence = Math.Min(Confidence(best.Similarity, margin), named[best.Index]!.Value.Confidence);
+                var confidence = Math.Min(Confidence(best.Similarity - strangerSimilarity, margin), named[best.Index]!.Value.Confidence);
                 labels[c] = new ClusterLabel(person, best.Similarity, confidence);
             }
         }
