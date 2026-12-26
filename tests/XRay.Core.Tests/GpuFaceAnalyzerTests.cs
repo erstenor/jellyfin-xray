@@ -72,13 +72,15 @@ public sealed class GpuFaceAnalyzerTests : IDisposable
     }
 
     private static Task<GpuFaceAnalyzer> StartAsync(string program, CancellationToken cancellationToken)
-        => GpuFaceAnalyzer.StartAsync(program, new ModelPaths("detector", "embedder"), "provider", () => new FakeAnalyzer(), NullLogger.Instance, cancellationToken);
+        => GpuFaceAnalyzer.StartAsync(program, new ModelPaths(FaceModels.InsightFace, "detector", "embedder"), "provider", () => new FakeAnalyzer(), NullLogger.Instance, cancellationToken);
 
     private sealed class FakeAnalyzer : IFaceAnalyzer
     {
         public static readonly DetectedFace Face = new(new FaceBox(1, 2, 3.5f, 4), 0.9f, [0.1f, -0.2f, 0.3f], 21.5f);
 
         public bool UsesGpu => false;
+
+        public FaceModels Models { get; init; } = FaceModels.InsightFace;
 
         public RgbFrame? LastFrame { get; private set; }
 

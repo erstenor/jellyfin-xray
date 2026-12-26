@@ -1,4 +1,5 @@
 using System.Text.Json;
+using XRay.Core.Faces;
 using XRay.Core.Labelling;
 using XRay.Core.Models;
 
@@ -47,6 +48,21 @@ public class FixCarrierTests
 
         Assert.Null(Assert.Single(placed));
         Assert.False(Assert.Single(document.Clusters).Corrected);
+    }
+
+    [Fact]
+    public void Carry_ComparesOnlyFacesFromTheSameModels()
+    {
+        // Equally long, so nothing else would tell them apart.
+        var face = Signature(new Random(1));
+        FaceFix older = new(face, _bob);
+        FaceFix free = new(face, _bob, FaceModels.Free.Id);
+        var document = Document([_bob], face);
+
+        Assert.NotNull(FixCarrier.Carry(document, [older]).Placed[0]);
+        Assert.Null(FixCarrier.Carry(document, [free]).Placed[0]);
+        Assert.Null(FixCarrier.Carry(Saved(document with { Models = FaceModels.Free.Id }), [older]).Placed[0]);
+        Assert.NotNull(FixCarrier.Carry(Saved(document with { Models = FaceModels.Free.Id }), [free]).Placed[0]);
     }
 
     private static byte[] Signature(Random random) => FaceSignature.Of(TestData.Identity(random));

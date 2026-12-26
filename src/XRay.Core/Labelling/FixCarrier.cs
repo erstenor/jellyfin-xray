@@ -1,3 +1,4 @@
+using XRay.Core.Faces;
 using XRay.Core.Models;
 
 namespace XRay.Core.Labelling;
@@ -5,7 +6,8 @@ namespace XRay.Core.Labelling;
 /// <summary>Somebody's decision on who a face is, kept apart from the result so that it outlives it.</summary>
 /// <param name="Signature">The face, as <see cref="FaceSignature"/> gives it.</param>
 /// <param name="Person">Who it is, or null for somebody not in the cast.</param>
-public sealed record FaceFix(byte[] Signature, XRayPerson? Person);
+/// <param name="Models">What the signature comes from, as in <see cref="XRayDocument.Models"/>.</param>
+public sealed record FaceFix(byte[] Signature, XRayPerson? Person, string? Models = null);
 
 /// <summary>
 /// Repeats earlier fixes in a new result for the same title, such as after its file was replaced. Goes by faces, as
@@ -23,7 +25,7 @@ public static class FixCarrier
         var placed = new XRayCluster?[fixes.Count];
         var pairs = fixes
             .SelectMany((fix, i) => document.Clusters
-                .Where(c => c.Signature is not null)
+                .Where(c => c.Signature is not null && FaceModels.AreSame(fix.Models, document.Models))
                 .Select(c => (Fix: i, Cluster: c, Similarity: FaceSignature.Similarity(fix.Signature, c.Signature!))))
             .Where(pair => pair.Similarity >= MinSimilarity)
             .OrderByDescending(pair => pair.Similarity);

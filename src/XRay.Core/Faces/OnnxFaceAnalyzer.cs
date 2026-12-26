@@ -9,7 +9,7 @@ namespace XRay.Core.Faces;
 public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
 {
     private readonly SessionOptions _options;
-    private readonly ScrfdDetector _detector;
+    private readonly IFaceDetector _detector;
     private readonly ArcFaceEmbedder _embedder;
 
     static OnnxFaceAnalyzer()
@@ -49,11 +49,14 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
         }
 
         UsesGpu = gpu is not null;
-        _detector = new ScrfdDetector(models.Detector, _options);
+        Models = models.Models;
+        _detector = Models == FaceModels.Free ? new YuNetDetector(models.Detector, _options) : new ScrfdDetector(models.Detector, _options);
         _embedder = new ArcFaceEmbedder(models.Embedder, _options);
     }
 
     public bool UsesGpu { get; }
+
+    public FaceModels Models { get; }
 
     /// <summary>Faces narrower than this many pixels are too small to recognise and are dropped.</summary>
     public float MinFaceWidth { get; init; } = 28;

@@ -191,7 +191,7 @@ public sealed class CorrectionService(
         if (document.Clusters.First(c => c.Id == clusterId).Signature is { } signature)
         {
             var title = KeptFix.TitleOf(libraryManager.MainVersionOf(item));
-            var fix = new FaceFix(signature, document.People.FirstOrDefault(p => p.Id == personId));
+            var fix = new FaceFix(signature, document.People.FirstOrDefault(p => p.Id == personId), document.Models);
             var all = await LoadFixesAsync(cancellationToken).ConfigureAwait(false);
 
             // An earlier fix for this face may have been made in another version, where it looks slightly different.

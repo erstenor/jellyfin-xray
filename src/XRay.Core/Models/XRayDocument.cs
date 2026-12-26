@@ -23,6 +23,12 @@ public sealed record XRayDocument
 
     public required DateTimeOffset GeneratedAt { get; init; }
 
+    /// <summary>
+    /// The <see cref="Faces.FaceModels.Id"/> behind the signatures, which only compare with others from the same models.
+    /// Missing from older results, which are all InsightFace's.
+    /// </summary>
+    public string? Models { get; init; }
+
     public required double Duration { get; init; }
 
     /// <summary>Identifies the exact file analysed, so a replacement is noticed.</summary>

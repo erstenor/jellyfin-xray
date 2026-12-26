@@ -70,9 +70,15 @@ public class MediaTests
             Assert.Equal(whole.Clusters.Single().Appearances, document.Clusters.Single().Appearances);
             Assert.Equal(whole.Scenes, document.Scenes);
 
+            // Other models see faces differently, so nothing may be mixed. Both logs are complete by now.
+            var other = new CountingAnalyzer { Models = FaceModels.Free };
+            var result = await new XRayPipeline(other, new FfmpegOptions(), NullLogger.Instance).AnalyzeAsync(request, null, default);
+            Assert.Equal(10, other.Frames);
+            Assert.Equal((FaceModels.InsightFace.Id, FaceModels.Free.Id), (document.Models, result.Models));
+
             // A different file must not inherit anything.
             File.SetLastWriteTimeUtc(video.Path, DateTime.UnixEpoch);
-            var replaced = new CountingAnalyzer();
+            var replaced = new CountingAnalyzer { Models = FaceModels.Free };
             await new XRayPipeline(replaced, new FfmpegOptions(), NullLogger.Instance).AnalyzeAsync(request, null, default);
             Assert.Equal(10, replaced.Frames);
         }
@@ -388,6 +394,8 @@ public class MediaTests
     {
         public bool UsesGpu => false;
 
+        public FaceModels Models { get; init; } = FaceModels.InsightFace;
+
         public void Dispose()
         {
         }
@@ -402,6 +410,8 @@ public class MediaTests
         private static readonly float[] _identity = TestData.Identity(new Random(1));
 
         public bool UsesGpu => false;
+
+        public FaceModels Models { get; init; } = FaceModels.InsightFace;
 
         public int StopAfter { get; init; } = int.MaxValue;
 

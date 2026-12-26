@@ -4,9 +4,9 @@ using Microsoft.Win32.SafeHandles;
 using XRay.Core.Faces;
 
 // Recognises faces on the GPU for GpuFaceAnalyzer, which starts this program and talks to it over stdin and stdout.
-if (args.Length != 3)
+if (args.Length != 4 || FaceModels.Find(args[0]) is not { } models)
 {
-    Console.Error.WriteLine("Started by the X-Ray plugin: xray-gpu <detector> <embedder> <provider library>");
+    Console.Error.WriteLine("Started by the X-Ray plugin: xray-gpu <models> <detector> <embedder> <provider library>");
     return 2;
 }
 
@@ -20,7 +20,7 @@ if (replies < 0 || Native.Replace(2, 1) < 0)
 
 try
 {
-    using var analyzer = OnnxFaceAnalyzer.TryCreateOnGpu(new ModelPaths(args[0], args[1]), args[2], NullLogger.Instance);
+    using var analyzer = OnnxFaceAnalyzer.TryCreateOnGpu(new ModelPaths(models, args[1], args[2]), args[3], NullLogger.Instance);
     if (analyzer is null)
     {
         Console.Error.WriteLine("No usable GPU found.");

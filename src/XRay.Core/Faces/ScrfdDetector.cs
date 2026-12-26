@@ -4,7 +4,7 @@ using XRay.Core.Imaging;
 namespace XRay.Core.Faces;
 
 /// <summary>SCRFD face detection (InsightFace <c>det_10g</c>).</summary>
-public sealed class ScrfdDetector : IDisposable
+public sealed class ScrfdDetector : IFaceDetector
 {
     private const int AnchorsPerCell = 2;
     private const int BoxValues = 4;
@@ -34,7 +34,7 @@ public sealed class ScrfdDetector : IDisposable
         // Pad only up to the next multiple of the largest stride: a wide frame then costs far less than a square.
         var width = RoundUp((int)(frame.Width * scale));
         var height = RoundUp((int)(frame.Height * scale));
-        var input = Prepare(frame, scale, width, height);
+        var input = DetectorInput.Create(frame, scale, width, height, blueFirst: false, mean: 127.5f, divisor: 128);
 
         using var tensor = OrtValue.CreateTensorValueFromMemory(input, [1, 3, height, width]);
         using var runOptions = new RunOptions();
@@ -75,27 +75,6 @@ public sealed class ScrfdDetector : IDisposable
     }
 
     private static int RoundUp(int value) => Math.Max(1, (value + _strides[^1] - 1) / _strides[^1]) * _strides[^1];
-
-    private static float[] Prepare(RgbFrame frame, float scale, int width, int height)
-    {
-        var plane = width * height;
-        var input = new float[plane * 3];
-        for (var y = 0; y < height; y++)
-        {
-            var sourceY = ((y + 0.5f) / scale) - 0.5f;
-            for (var x = 0; x < width; x++)
-            {
-                var sourceX = ((x + 0.5f) / scale) - 0.5f;
-                for (var channel = 0; channel < 3; channel++)
-                {
-                    var value = FaceAligner.Sample(frame, sourceX, sourceY, channel);
-                    input[(channel * plane) + (y * width) + x] = (value - 127.5f) / 128f;
-                }
-            }
-        }
-
-        return input;
-    }
 
     private void Decode(
         ReadOnlySpan<float> scores,

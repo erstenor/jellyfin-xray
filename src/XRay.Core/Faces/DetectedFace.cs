@@ -28,14 +28,17 @@ public sealed record FaceCandidate(FaceBox Box, float Score, float[] Landmarks);
 /// <summary>A face with its identity vector.</summary>
 /// <param name="Box">Position in frame pixels.</param>
 /// <param name="Score">Detector confidence, 0-1.</param>
-/// <param name="Embedding">Unit-length ArcFace vector.</param>
-/// <param name="Quality">Length of the raw ArcFace vector, which falls for blurred, tiny or turned-away faces.</param>
+/// <param name="Embedding">Unit-length vector, comparable only with those from the same <see cref="FaceModels"/>.</param>
+/// <param name="Quality">Length of the raw vector, which falls for blurred, tiny or turned-away faces.</param>
 public sealed record DetectedFace(FaceBox Box, float Score, float[] Embedding, float Quality);
 
 /// <summary>Finds and embeds every usable face in a frame.</summary>
 public interface IFaceAnalyzer : IDisposable
 {
     bool UsesGpu { get; }
+
+    /// <summary>What the vectors come from.</summary>
+    FaceModels Models { get; }
 
     Task<IReadOnlyList<DetectedFace>> AnalyzeAsync(Imaging.RgbFrame frame, CancellationToken cancellationToken);
 }

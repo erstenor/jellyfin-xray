@@ -14,8 +14,8 @@ internal sealed record WatchedFrame(double Time, FrameLook Look, IReadOnlyList<D
 /// </summary>
 internal sealed class WatchLog : IDisposable
 {
-    // Changes whenever the layout, the models or the choice of frames does.
-    private const string Format = "xray-watch-1";
+    // Changes whenever the layout or the choice of frames does.
+    private const string Format = "xray-watch-2";
 
     private readonly List<WatchedFrame> _frames = [];
     private readonly BinaryWriter? _writer;
@@ -26,7 +26,8 @@ internal sealed class WatchLog : IDisposable
 
     /// <param name="path">Where to keep the log, or null to keep it only in memory.</param>
     /// <param name="media">The file being analysed. A log about any other is discarded.</param>
-    public static WatchLog Open(string? path, MediaFingerprint media)
+    /// <param name="models">What finds the faces. A log made with any other is discarded.</param>
+    public static WatchLog Open(string? path, MediaFingerprint media, FaceModels models)
     {
         if (path is null)
         {
@@ -38,7 +39,7 @@ internal sealed class WatchLog : IDisposable
         try
         {
             var log = new WatchLog(new BinaryWriter(stream, Encoding.UTF8));
-            log.Restore(stream, media);
+            log.Restore(stream, media, models);
             return log;
         }
         catch
@@ -115,13 +116,13 @@ internal sealed class WatchLog : IDisposable
         return new WatchedFrame(time, look, faces);
     }
 
-    private void Restore(FileStream stream, MediaFingerprint media)
+    private void Restore(FileStream stream, MediaFingerprint media, FaceModels models)
     {
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var intact = 0L;
         try
         {
-            if (reader.ReadString() == Format && reader.ReadInt64() == media.Size && reader.ReadInt64() == media.ModifiedUtc.Ticks)
+            if (reader.ReadString() == Format && reader.ReadString() == models.Id && reader.ReadInt64() == media.Size && reader.ReadInt64() == media.ModifiedUtc.Ticks)
             {
                 intact = stream.Position;
                 while (stream.Position < stream.Length)
@@ -141,6 +142,7 @@ internal sealed class WatchLog : IDisposable
         if (intact == 0)
         {
             _writer!.Write(Format);
+            _writer.Write(models.Id);
             _writer.Write(media.Size);
             _writer.Write(media.ModifiedUtc.Ticks);
             _writer.Flush();

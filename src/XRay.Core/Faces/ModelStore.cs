@@ -4,38 +4,40 @@ using Microsoft.Extensions.Logging;
 
 namespace XRay.Core.Faces;
 
-public sealed record ModelPaths(string Detector, string Embedder);
+public sealed record ModelPaths(FaceModels Models, string Detector, string Embedder);
 
-/// <summary>
-/// Downloads InsightFace's <c>buffalo_l</c> models on first use. Their licence is non-commercial, so they are
-/// never bundled.
-/// </summary>
+/// <summary>Downloads face models on first use. They are large, and not all may be shared by everyone, so none are bundled.</summary>
 public sealed class ModelStore(string directory, HttpClient http, ILogger logger, IProgress<DownloadProgress>? progress = null)
 {
-    private const string PackageUrl = "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip";
-    private const string DetectorFile = "det_10g.onnx";
-    private const string EmbedderFile = "w600k_r50.onnx";
-
-    private static readonly Dictionary<string, string> _hashes = new()
-    {
-        [DetectorFile] = "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
-        [EmbedderFile] = "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"
-    };
-
     /// <summary>Returns verified model files, downloading them if they are missing or damaged.</summary>
-    public async Task<ModelPaths> EnsureAsync(CancellationToken cancellationToken)
+    public async Task<ModelPaths> EnsureAsync(FaceModels models, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(directory);
-        foreach (var (file, hash) in _hashes)
+        var missing = new List<ModelFile>();
+        foreach (var file in new[] { models.Detector, models.Embedder })
         {
-            if (!await MatchesAsync(Path.Combine(directory, file), hash, cancellationToken).ConfigureAwait(false))
+            if (!await MatchesAsync(PathOf(file), file.Hash, cancellationToken).ConfigureAwait(false))
             {
-                await DownloadAsync(cancellationToken).ConfigureAwait(false);
-                break;
+                missing.Add(file);
             }
         }
 
-        return new ModelPaths(Path.Combine(directory, DetectorFile), Path.Combine(directory, EmbedderFile));
+        foreach (var file in missing.Where(f => f.Url is not null))
+        {
+            logger.LogInformation("Downloading a face model from {Url}", file.Url);
+            await InstallAsync(
+                file,
+                temporary => Download.ToFileAsync(http, file.Url!, temporary, "face models", progress, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var packaged = missing.Where(f => f.Url is null).ToList();
+        if (packaged.Count > 0)
+        {
+            await UnpackAsync(models.PackageUrl!, packaged, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ModelPaths(models, PathOf(models.Detector), PathOf(models.Embedder));
     }
 
     private static async Task<bool> MatchesAsync(string path, string expected, CancellationToken cancellationToken)
@@ -50,33 +52,53 @@ public sealed class ModelStore(string directory, HttpClient http, ILogger logger
         return string.Equals(Convert.ToHexStringLower(hash), expected, StringComparison.Ordinal);
     }
 
-    private async Task DownloadAsync(CancellationToken cancellationToken)
+    private string PathOf(ModelFile file) => Path.Combine(directory, file.Name);
+
+    private async Task UnpackAsync(string url, IReadOnlyList<ModelFile> files, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Downloading face models (about 290 MB) from {Url}", PackageUrl);
-        var package = Path.Combine(directory, "buffalo_l.zip.tmp");
+        logger.LogInformation("Downloading face models from {Url}", url);
+        var package = Path.Combine(directory, "package.zip.tmp");
         try
         {
-            await Download.ToFileAsync(http, PackageUrl, package, "face models", progress, cancellationToken).ConfigureAwait(false);
-
+            await Download.ToFileAsync(http, url, package, "face models", progress, cancellationToken).ConfigureAwait(false);
             using var archive = ZipFile.OpenRead(package);
-            foreach (var (file, hash) in _hashes)
+            foreach (var file in files)
             {
-                var entry = archive.Entries.FirstOrDefault(e => e.Name == file)
-                    ?? throw new InvalidDataException($"{file} is missing from the model package.");
-                var temporary = Path.Combine(directory, file + ".tmp");
-                entry.ExtractToFile(temporary, overwrite: true);
-                if (!await MatchesAsync(temporary, hash, cancellationToken).ConfigureAwait(false))
-                {
-                    File.Delete(temporary);
-                    throw new InvalidDataException($"{file} failed its checksum.");
-                }
-
-                File.Move(temporary, Path.Combine(directory, file), overwrite: true);
+                var entry = archive.Entries.FirstOrDefault(e => e.Name == file.Name)
+                    ?? throw new InvalidDataException($"{file.Name} is missing from the model package.");
+                await InstallAsync(
+                    file,
+                    temporary =>
+                    {
+                        entry.ExtractToFile(temporary, overwrite: true);
+                        return Task.CompletedTask;
+                    },
+                    cancellationToken).ConfigureAwait(false);
             }
         }
         finally
         {
             File.Delete(package);
+        }
+    }
+
+    /// <summary>Puts a file in place only once it is complete and correct.</summary>
+    private async Task InstallAsync(ModelFile file, Func<string, Task> write, CancellationToken cancellationToken)
+    {
+        var temporary = PathOf(file) + ".tmp";
+        try
+        {
+            await write(temporary).ConfigureAwait(false);
+            if (!await MatchesAsync(temporary, file.Hash, cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidDataException($"{file.Name} failed its checksum.");
+            }
+
+            File.Move(temporary, PathOf(file), overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 }

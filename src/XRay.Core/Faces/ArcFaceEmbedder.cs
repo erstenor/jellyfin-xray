@@ -3,7 +3,7 @@ using XRay.Core.Imaging;
 
 namespace XRay.Core.Faces;
 
-/// <summary>ArcFace identity vectors (InsightFace <c>w600k_r50</c>).</summary>
+/// <summary>Identity vectors from an ArcFace network: InsightFace's <c>w600k_r50</c>, or AuraFace, which takes and gives the same.</summary>
 public sealed class ArcFaceEmbedder : IDisposable
 {
     /// <summary>Length of an identity vector.</summary>

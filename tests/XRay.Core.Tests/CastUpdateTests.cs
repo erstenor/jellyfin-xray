@@ -48,6 +48,16 @@ public sealed class CastUpdateTests : IDisposable
     }
 
     [Fact]
+    public void Rename_NeedsTheSameModels()
+    {
+        var saved = Document([_ann], Cluster(0, 0, TestData.Identity(new Random(1))));
+
+        Assert.True(XRayPipeline.CanRename(saved, FaceModels.InsightFace));
+        Assert.False(XRayPipeline.CanRename(saved, FaceModels.Free));
+        Assert.True(XRayPipeline.CanRename(saved with { Models = FaceModels.Free.Id }, FaceModels.Free));
+    }
+
+    [Fact]
     public void KeepCorrections_FollowsPeopleToTheirNewNumbers()
     {
         var face = TestData.Identity(new Random(1));
@@ -100,6 +110,8 @@ public sealed class CastUpdateTests : IDisposable
         public int Looks { get; private set; }
 
         public bool UsesGpu => false;
+
+        public FaceModels Models { get; init; } = FaceModels.InsightFace;
 
         public void Dispose()
         {

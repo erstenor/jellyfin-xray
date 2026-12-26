@@ -65,6 +65,7 @@ public class AnalysisTask(
     private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         var settings = Plugin.Settings;
+        var models = FaceModels.Find(settings.FaceModels) ?? FaceModels.InsightFace;
         var titles = new List<Video>();
         var grown = new List<Video>();
         var previews = new List<(Video Item, ThumbnailSheets Thumbnails)>();
@@ -90,7 +91,7 @@ public class AnalysisTask(
 
         store.DeleteProgressExcept(titles);
         logger.LogInformation("{Count} titles to analyse, {Previews} of them with trickplay images for a quick result first", titles.Count, previews.Count);
-        var renames = await FindRenamesAsync(grown, cancellationToken).ConfigureAwait(false);
+        var renames = await FindRenamesAsync(grown, models, cancellationToken).ConfigureAwait(false);
         if (titles.Count == 0 && renames.Count == 0)
         {
             return;
@@ -98,7 +99,7 @@ public class AnalysisTask(
 
         status.BeginLoading();
         var renderNode = settings.UseGpu ? FindRenderNode() : null;
-        using var analyzer = await CreateAnalyzerAsync(settings, renderNode, cancellationToken).ConfigureAwait(false);
+        using var analyzer = await CreateAnalyzerAsync(settings, models, renderNode, cancellationToken).ConfigureAwait(false);
         var ffmpeg = new FfmpegOptions { FfmpegPath = encoder.EncoderPath, FfprobePath = encoder.ProbePath, VaapiDevice = renderNode };
         var portraits = CreatePortraits(settings);
         var pipeline = new XRayPipeline(analyzer, ffmpeg, logger, throttle);
@@ -201,13 +202,13 @@ public class AnalysisTask(
         }
     }
 
-    /// <summary>Leaves out results from before faces were saved with them.</summary>
-    private async Task<List<Video>> FindRenamesAsync(List<Video> grown, CancellationToken cancellationToken)
+    /// <summary>Leaves out results from before faces were saved with them, or made with other models.</summary>
+    private async Task<List<Video>> FindRenamesAsync(List<Video> grown, FaceModels models, CancellationToken cancellationToken)
     {
         var renames = new List<Video>();
         foreach (var item in grown)
         {
-            if (await store.LoadAsync(item, cancellationToken).ConfigureAwait(false) is { } document && XRayPipeline.CanRename(document))
+            if (await store.LoadAsync(item, cancellationToken).ConfigureAwait(false) is { } document && XRayPipeline.CanRename(document, models))
             {
                 renames.Add(item);
             }
@@ -216,7 +217,7 @@ public class AnalysisTask(
         if (grown.Count > 0)
         {
             logger.LogInformation(
-                "The cast of {Count} analysed titles has grown. {Old} of them were analysed by version 0.1.7 or older and only get new names if their .xray.json file is deleted",
+                "The cast of {Count} analysed titles has grown. {Old} of them were analysed with other face models, or by version 0.1.7 or older, and only get new names if their .xray.json file is deleted",
                 grown.Count,
                 grown.Count - renames.Count);
         }
@@ -263,13 +264,14 @@ public class AnalysisTask(
                 logger)
             : null;
 
-    private async Task<IFaceAnalyzer> CreateAnalyzerAsync(PluginConfiguration settings, string? renderNode, CancellationToken cancellationToken)
+    private async Task<IFaceAnalyzer> CreateAnalyzerAsync(PluginConfiguration settings, FaceModels chosen, string? renderNode, CancellationToken cancellationToken)
     {
         var folder = Path.Combine(serverConfiguration.ApplicationPaths.DataPath, "xray", "models");
         var http = httpClientFactory.CreateClient(NamedClient.Default);
         http.Timeout = Timeout.InfiniteTimeSpan;
         var downloads = new DownloadReporter(status);
-        var models = await new ModelStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+        var models = await new ModelStore(folder, http, logger, downloads).EnsureAsync(chosen, cancellationToken).ConfigureAwait(false);
+        logger.LogInformation("Recognising faces with {Models}", chosen.Name);
         if (!settings.UseGpu || renderNode is null || !OpenVinoStore.IsSupported)
         {
             return new OnnxFaceAnalyzer(models);

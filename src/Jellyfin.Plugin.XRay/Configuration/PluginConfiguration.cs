@@ -10,6 +10,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Use the GPU when a usable one is found.</summary>
     public bool UseGpu { get; set; } = true;
 
+    /// <summary>The <see cref="global::XRay.Core.Faces.FaceModels.Id"/> to recognise faces with. Titles that already have a result keep it.</summary>
+    public string FaceModels { get; set; } = global::XRay.Core.Faces.FaceModels.InsightFace.Id;
+
     /// <summary>The admin's TMDB key, for more portraits. Empty to use the TMDb plugin's, if it has one.</summary>
     public string TmdbKey { get; set; } = string.Empty;
 

@@ -126,6 +126,17 @@
             <p class="xray-quiet">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
           </div>
           <div class="xray-card">
+            <h2>Face models</h2>
+            <div class="selectContainer">
+              <label class="selectLabel" for="XRayFaceModels">Recognise faces with</label>
+              <select is="emby-select" id="XRayFaceModels">
+                <option value="buffalo_l">InsightFace (non-commercial use only)</option>
+                <option value="yunet-auraface">YuNet and AuraFace (free for any use)</option>
+              </select>
+              <div class="fieldDescription">X-Ray has been tuned with InsightFace. Accuracy with the others has not been measured as well. Changing this only affects titles analysed from now on. To redo one, delete its .xray.json file. Name fixes made with one choice are not repeated with the other.</div>
+            </div>
+          </div>
+          <div class="xray-card">
             <h2>Performance</h2>
             <div class="checkboxContainer checkboxContainer-withDescription">
               <label><input is="emby-checkbox" type="checkbox" id="XRayUseGpu" /><span>Use the GPU when possible</span></label>
@@ -135,7 +146,7 @@
           <div class="xray-card">
             <h2>Schedule</h2>
             <p>Runs every night at 2:00, which you can change under <a is="emby-linkbutton" class="button-link emby-button" href="#/dashboard/tasks">Scheduled Tasks</a>.</p>
-            <p class="xray-quiet">The first run downloads about 290 MB of face models, which are for non-commercial use only.</p>
+            <p class="xray-quiet">The first run downloads about 290 MB of face models.</p>
           </div>
           <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
         </form>
@@ -475,6 +486,7 @@
             add(label, 'span', folder.Name);
             add(list, 'div', '', 'checkboxContainer').append(label);
           });
+          find('XRayFaceModels').value = config.FaceModels;
           find('XRayUseGpu').checked = config.UseGpu;
           find('XRayTmdbKey').value = config.TmdbKey || '';
           return chosen.length > 0;
@@ -486,6 +498,7 @@
         Dashboard.showLoadingMsg();
         ApiClient.getPluginConfiguration(pluginId).then(function (config) {
           config.LibraryIds = Array.from(page.querySelectorAll('#XRayLibraries input:checked'), function (box) { return box.value; });
+          config.FaceModels = find('XRayFaceModels').value;
           config.UseGpu = find('XRayUseGpu').checked;
           config.TmdbKey = find('XRayTmdbKey').value.trim();
           return ApiClient.updatePluginConfiguration(pluginId, config);

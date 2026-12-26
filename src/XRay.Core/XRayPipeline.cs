@@ -70,7 +70,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
     public int FrameWidth { get; init; } = 1280;
 
     /// <summary>Faces whose raw vector is shorter than this are too unclear to identify anyone.</summary>
-    public float MinFaceQuality { get; init; } = 10;
+    public float MinFaceQuality { get; init; } = analyzer.Models.MinQuality;
 
     /// <summary>Watches the video, looking at a frame every few seconds.</summary>
     public async Task<XRayDocument> AnalyzeAsync(
@@ -84,7 +84,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
         var video = await VideoInfo.ProbeAsync(ffmpeg, request.MediaPath, cancellationToken).ConfigureAwait(false);
         var (width, height) = video.FitWidth(FrameWidth);
 
-        using var log = WatchLog.Open(request.ProgressPath, media);
+        using var log = WatchLog.Open(request.ProgressPath, media, analyzer.Models);
         if (log.Frames.Count > 0)
         {
             logger.LogInformation("{Path}: carrying on from {Time:F0} s", request.MediaPath, log.Frames[^1].Time);
@@ -121,7 +121,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
         var media = MediaFingerprint.Of(request.MediaPath);
         var references = await EmbedCastAsync(request.Cast, cancellationToken).ConfigureAwait(false);
         var video = await VideoInfo.ProbeAsync(ffmpeg, request.MediaPath, cancellationToken).ConfigureAwait(false);
-        using var log = WatchLog.Open(null, media);
+        using var log = WatchLog.Open(null, media, analyzer.Models);
         var (width, height) = (0, 0);
         foreach (var frame in thumbnails.Read().TakeWhile(frame => frame.Time < video.Duration))
         {
@@ -142,10 +142,10 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
     /// Names the faces in a full result again, such as after its cast has grown, without reading the video. The answer
     /// has no corrections: see <see cref="CastUpdate"/>.
     /// </summary>
-    /// <returns>Null if the result was made by a version that did not save what faces look like.</returns>
+    /// <returns>Null if the result was made by a version that did not save what faces look like, or with other models.</returns>
     public async Task<XRayDocument?> RenameAsync(XRayDocument document, AnalysisRequest request, CancellationToken cancellationToken)
     {
-        if (!CanRename(document))
+        if (!CanRename(document, analyzer.Models))
         {
             return null;
         }
@@ -163,7 +163,8 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
     }
 
     /// <summary>Whether <see cref="RenameAsync"/> can do anything with a result.</summary>
-    public static bool CanRename(XRayDocument document) => !document.Preview && document.Clusters.All(c => c.Signature is not null);
+    public static bool CanRename(XRayDocument document, FaceModels models)
+        => !document.Preview && FaceModels.AreSame(document.Models, models.Id) && document.Clusters.All(c => c.Signature is not null);
 
     /// <summary>Gives each frame the stretch of the title nearest to it.</summary>
     internal static IReadOnlyList<TimeRange> Spans(IReadOnlyList<double> times, double duration)
@@ -231,6 +232,7 @@ public sealed class XRayPipeline(IFaceAnalyzer analyzer, FfmpegOptions ffmpeg, I
         return new XRayDocument
         {
             GeneratedAt = DateTimeOffset.UtcNow,
+            Models = analyzer.Models.Id,
             Duration = duration,
             Media = media,
             People = PeopleOf(request.Cast),

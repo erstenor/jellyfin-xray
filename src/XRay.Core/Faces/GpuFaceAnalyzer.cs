@@ -25,13 +25,16 @@ public sealed class GpuFaceAnalyzer : IFaceAnalyzer
     private BinaryReader? _replies;
     private IFaceAnalyzer? _fallback;
 
-    private GpuFaceAnalyzer(Func<IFaceAnalyzer> createFallback, ILogger logger)
+    private GpuFaceAnalyzer(FaceModels models, Func<IFaceAnalyzer> createFallback, ILogger logger)
     {
+        Models = models;
         _createFallback = createFallback;
         _logger = logger;
     }
 
     public bool UsesGpu => _fallback is null;
+
+    public FaceModels Models { get; }
 
     /// <param name="program">Path of xray-gpu.</param>
     /// <param name="models">Verified model files.</param>
@@ -47,10 +50,10 @@ public sealed class GpuFaceAnalyzer : IFaceAnalyzer
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var analyzer = new GpuFaceAnalyzer(createFallback, logger);
+        var analyzer = new GpuFaceAnalyzer(models.Models, createFallback, logger);
         try
         {
-            await Task.Run(() => analyzer.Start(program, [models.Detector, models.Embedder, providerLibrary], cancellationToken), CancellationToken.None).ConfigureAwait(false);
+            await Task.Run(() => analyzer.Start(program, [models.Models.Id, models.Detector, models.Embedder, providerLibrary], cancellationToken), CancellationToken.None).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return analyzer;
         }

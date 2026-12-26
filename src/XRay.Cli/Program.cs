@@ -13,12 +13,15 @@ using XRay.Core.Models;
 // Development tool: runs the pipeline on one file without a Jellyfin server.
 var useGpu = !args.Contains("--cpu");
 args = args.Where(arg => arg != "--cpu").ToArray();
+var faceModels = args.Contains("--free-models") ? FaceModels.Free : FaceModels.InsightFace;
+args = args.Where(arg => arg != "--free-models").ToArray();
 var trickplay = args.FirstOrDefault(arg => arg.StartsWith("--trickplay=", StringComparison.Ordinal))?["--trickplay=".Length..];
 args = args.Where(arg => !arg.StartsWith("--trickplay=", StringComparison.Ordinal)).ToArray();
 if (args.Length < 3)
 {
-    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
+    Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--free-models] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
     Console.Error.WriteLine("Uses an Intel GPU on Linux when there is one; --cpu turns that off.");
+    Console.Error.WriteLine("Uses InsightFace's models, which are for non-commercial use only; --free-models uses YuNet and AuraFace.");
     Console.Error.WriteLine("Portraits are named after the person. Prefix with a number for billing order: \"01 Cary Grant.jpg\".");
     return 2;
 }
@@ -32,7 +35,7 @@ Console.CancelKeyPress += (_, e) =>
 
 var logger = new ConsoleLogger();
 using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-var models = await new ModelStore(args[2], http, logger).EnsureAsync(cancellation.Token);
+var models = await new ModelStore(args[2], http, logger).EnsureAsync(faceModels, cancellation.Token);
 string[] imageTypes = [".jpg", ".jpeg", ".png", ".webp"];
 var cast = Directory.GetFiles(args[1])
     .Where(path => imageTypes.Contains(Path.GetExtension(path).ToLowerInvariant()))

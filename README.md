@@ -92,6 +92,15 @@ different cut or audio language does not matter. Fixes that match nobody clearly
 analysed by version 0.1.7 or older have to be analysed again before their fixes can be kept: delete the title's
 `.xray.json` file and run the analysis.
 
+## Choose the face models
+
+X-Ray uses InsightFace's models, which are for non-commercial use only. Under **Settings** you can choose YuNet (MIT) and
+AuraFace (Apache 2.0) instead, which allow any use. InsightFace's are then never downloaded. X-Ray was tuned with
+InsightFace, so expect the others to do less well.
+
+The choice only affects titles analysed from then on. To redo one that is done, delete its `.xray.json` file. Name fixes
+made with one choice cannot be repeated with the other, as each describes faces in its own way.
+
 ## Use it in your own app
 
 Other Jellyfin apps can show X-Ray too, usually with a single request. See the
@@ -122,7 +131,8 @@ Needs the .NET 9 and .NET 10 SDKs and ffmpeg 7 or newer.
    dotnet run -c Release --project src/XRay.Cli -- <video> <portraits-folder> <models-folder> <output-folder>
    ```
 
-   The first run downloads about 290 MB of face models into the models folder.
+   The first run downloads about 290 MB of face models into the models folder. Add `--free-models` to use YuNet and
+   AuraFace instead of InsightFace's models.
    An Intel GPU is used for video and face recognition when there is one (Linux, with the `intel-media-va-driver` and
    `intel-opencl-icd` drivers that Jellyfin's Docker image already includes). Anything the GPU can't handle falls back
    to the CPU. Add `--cpu` to turn the GPU off.
@@ -136,7 +146,7 @@ Needs the .NET 9 and .NET 10 SDKs and ffmpeg 7 or newer.
 2. The full analysis reads the video once, looking at a frame every two to four seconds. It decodes only keyframes where
    the file has enough of them. A film takes about four minutes on an Intel UHD 730, and slows down while anyone is
    watching something. If Jellyfin restarts, it carries on from where it was.
-3. SCRFD finds faces and ArcFace turns each into an identity vector.
+3. SCRFD finds faces and ArcFace turns each into an identity vector, or YuNet and AuraFace if you choose those.
 4. Faces are grouped across the title. Two faces in one frame are never grouped.
 5. Frames that look alike and sit close together are joined into scenes. People are listed from when they appear until
    about 15 seconds after they leave.
@@ -159,4 +169,5 @@ and crops it to 16:9.
 
 ## Licence
 
-Code and logo: GPL-3.0. The InsightFace models are for non-commercial use only and are downloaded, not included.
+Code and logo: GPL-3.0. Face models are downloaded, not included: InsightFace's are for
+non-commercial use only, YuNet is MIT and AuraFace is Apache 2.0.
