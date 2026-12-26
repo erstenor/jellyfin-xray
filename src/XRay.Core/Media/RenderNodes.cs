@@ -16,6 +16,10 @@ public static class RenderNodes
     public static bool AnyMayBeIntel(string devices = "/dev/dri", string details = "/sys/class/drm")
         => All(devices).Any(node => Vendor(Path.Combine(details, Path.GetFileName(node), "device", "vendor")) is null or Intel);
 
+    /// <summary>Whether the node is known to be an NVIDIA card's.</summary>
+    public static bool IsNvidia(string node, string details = "/sys/class/drm")
+        => Vendor(Path.Combine(details, Path.GetFileName(node), "device", "vendor")) == "0x10de";
+
     private static string? Vendor(string path)
     {
         try
