@@ -72,19 +72,37 @@ not endorsed or certified by TMDB.
 |---|---|---|
 | Intel | GPU | GPU |
 | AMD | GPU, untested | CPU |
-| NVIDIA | CPU, untested | CPU |
+| NVIDIA | CPU | GPU, new and untested on a real card |
 
 X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for Linux: on Windows
 everything runs on the CPU for now.
 
+**NVIDIA** needs driver 580 or newer (for CUDA 13) and a card CUDA 13 supports (Turing or newer: GeForce GTX 16 and RTX 20
+series onward). The first time, X-Ray downloads ONNX Runtime's CUDA build and NVIDIA's CUDA, cuBLAS and cuDNN libraries from
+NuGet and NVIDIA's own packages: about 1.1 GB, 1.8 GB once unpacked in `<data>/xray/models`. In Docker, start Jellyfin
+with NVIDIA's container runtime and `compute` among the driver capabilities, for example:
+
+```yaml
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
+```
+
+If something is missing, Jellyfin's log and the **Copy diagnostics** report say what, and faces are recognised on the
+CPU.
+
 On Windows, X-Ray ships ONNX Runtime (the library that runs the face models) built from Microsoft's source without
 telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts.
 
-**Help wanted:** we have no NVIDIA or AMD card, so X-Ray has never run on a real one. If you have one, please
+**Help wanted:** if you have an NVIDIA or AMD card, please
 [open an issue](https://github.com/jobinlawrance/jellyfin-xray/issues) to say whether it works, with your card's model and
-the lines from Jellyfin's log that mention `XRay`. Pull requests that add face recognition on these cards (for example with
-CUDA or MIGraphX) or NVIDIA video decoding (NVDEC) are very welcome. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and
-`FfmpegOptions.cs` in `src/XRay.Core`.
+the **Copy diagnostics** report. Pull requests that add face recognition on AMD cards (for example with MIGraphX) or
+NVIDIA video decoding (NVDEC) are very welcome. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and `FfmpegOptions.cs`
+in `src/XRay.Core`.
 
 ## Fix a wrong name
 
