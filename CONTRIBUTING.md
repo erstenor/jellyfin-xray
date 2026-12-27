@@ -86,6 +86,10 @@ Fill in the template. It links the issue (`Closes #123`), says how you tested, a
   the pull request.
 - **Review:** expect questions. Changes that affect what viewers see are tested on real titles before merging.
 
+## Testing on your hardware
+
+No code needed: if you have a GPU or a machine we can't test on GitHub, see [TESTERS.md](TESTERS.md).
+
 ## Security problems
 
 Please don't open a public issue. See [SECURITY.md](SECURITY.md).
