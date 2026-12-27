@@ -224,7 +224,9 @@ function update(): void {
         const host = document.fullscreenElement ?? document.body;
         if (panel && panel.parentElement !== host) host.append(panel);
         const controls = currentControls();
-        const visible = video.paused || (controls !== null && !controls.classList.contains('videoOsdBottom-hidden'));
+        // Jellyfin's Playback Info opens in the same corner; it is asked for, so it wins.
+        const statsOpen = document.querySelector('.playerStats:not(.hide)') !== null;
+        const visible = !statsOpen && (video.paused || (controls !== null && !controls.classList.contains('videoOsdBottom-hidden')));
         panel?.classList.toggle('xray-visible', visible);
     } else {
         shown = undefined;
