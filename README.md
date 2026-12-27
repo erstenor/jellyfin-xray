@@ -96,9 +96,9 @@ analysed by version 0.1.7 or older have to be analysed again before their fixes 
 
 X-Ray uses InsightFace's models, which are for non-commercial use only. Under **Settings** you can choose YuNet (MIT) and
 AuraFace (Apache 2.0) instead, which allow any use. InsightFace's are then never downloaded. X-Ray was tuned with
-InsightFace, so expect the others to do a little less well.
-In a test on 440 photos they found as many faces, but told people apart less clearly. They have not been compared on films
-yet.
+InsightFace, so expect the others to do less well: on two
+films they named about 80% of the screen time that InsightFace did, and took a little longer. They gave no face another
+name than InsightFace did.
 
 The choice only affects titles analysed from then on. To redo one that is done, delete its `.xray.json` file. Name fixes
 made with one choice cannot be repeated with the other, as each describes faces in its own way.

@@ -47,12 +47,10 @@ public sealed record FaceModels(string Id, string Name, ModelFile Detector, Mode
             "https://huggingface.co/fal/AuraFace-v1/resolve/af6d057c9b0ec4071d4c49c80e3539258798b609/glintr100.onnx"),
         10,
 
-        // Not raised like the rest: the same person also looks less alike than with InsightFace, so people fell apart
-        // into many groups in a real film.
-        0.35f,
-
-        // Measured on 440 photos from Labeled Faces in the Wild: one pair of strangers in 10,000 scores 0.36, not 0.26.
-        0.08f);
+        // Both picked by trying 15 pairs on two films, one with hand-made labels. No face got another name than with
+        // InsightFace in any of them, but higher values left more people unnamed.
+        0.32f,
+        0.04f);
 
     public static IReadOnlyList<FaceModels> All { get; } = [InsightFace, Free];
 
