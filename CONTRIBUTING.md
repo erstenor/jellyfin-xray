@@ -15,7 +15,7 @@ Every pull request starts from an issue that the maintainer has agreed to:
    Discussion before the code saves everyone's time.
 
 Small fixes are the exception: typos, broken links, or a one-line bug fix with an obvious cause can go straight to a pull
-request. Say so in the pull request.
+request. Tick "This is a small fix" in the pull request template.
 
 ## 2. Say whether AI helped
 
@@ -55,7 +55,7 @@ These come from how X-Ray has to behave on other people's servers:
 
 ### Building and testing
 
-You need the .NET 9 and .NET 10 SDKs, Node.js 20 and ffmpeg 7 or newer.
+You need the .NET 9 and .NET 10 SDKs, Node.js 20, Python 3 and ffmpeg 7 or newer.
 
 ```sh
 dotnet build                       # plugin, core, CLI and GPU worker

@@ -7,6 +7,8 @@ Pull requests need an issue the maintainer has accepted, except for small fixes 
 
 Closes #
 
+- [ ] This is a small fix (a typo, a broken link, an obvious one-line bug) with no issue.
+
 ## What and why
 
 <!-- What changes, and why this approach. Mention anything you considered and rejected. -->
