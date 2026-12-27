@@ -17,6 +17,7 @@ export interface FaceGroup {
 export interface Faces { Version: string; AppliesAtOnce: boolean; People: Person[]; Faces: FaceGroup[] }
 
 interface ApiClient {
+    getCurrentUserId(): string;
     getUrl(path: string, query?: Record<string, string | number>): string;
     getJSON(url: string): Promise<unknown>;
     ajax(request: { type: string; url: string; data?: string; contentType?: string }): Promise<Response>;
@@ -29,6 +30,10 @@ declare global {
 function client(): ApiClient {
     if (!window.ApiClient) throw new Error('Not signed in');
     return window.ApiClient;
+}
+
+export function userId(): string {
+    return client().getCurrentUserId();
 }
 
 /** Id is the version being played; Known is false until the player has told the server which one that is. */

@@ -1,6 +1,7 @@
 // Shows who is in the current scene over Jellyfin's web player, while it is paused or its controls are visible.
+// A button in the controls turns it off and on.
 
-import { type Person, type Scene, type XRay, getPlaying, getXRay, portraitUrl } from './api';
+import { type Person, type Scene, type XRay, getPlaying, getXRay, portraitUrl, userId } from './api';
 import { FIX_STYLE, closeFix, openFix } from './fix';
 
 const REFRESH_MS = 250;
@@ -55,6 +56,9 @@ let playing: { titleId: string; address: string } | undefined;
 let itemId: string | undefined;
 let data: XRay | undefined;
 let shown: Scene | undefined;
+let toggleButton: HTMLButtonElement | undefined;
+/** Whether the viewer turned X-Ray off. */
+let off = false;
 /** Jellyfin Enhanced's slot, while its pause screen is open, and what X-Ray put in it. */
 let slot: HTMLElement | undefined;
 let section: HTMLElement | undefined;
@@ -85,6 +89,68 @@ function playingItemId(): string | undefined {
     return currentControls()?.querySelector<HTMLElement>('.btnUserRating[data-id]')?.dataset.id;
 }
 
+/** Each user of this browser has their own choice. */
+function choiceKey(): string {
+    return `xray-off-${userId()}`;
+}
+
+/** Choices the browser could not save, by key. They last until the page is closed. */
+const unsaved = new Map<string, boolean>();
+
+function readChoice(): boolean {
+    const key = choiceKey();
+    const kept = unsaved.get(key);
+    if (kept !== undefined) return kept;
+    try {
+        return localStorage.getItem(key) !== null;
+    } catch {
+        return false;
+    }
+}
+
+function toggle(): void {
+    off = !off;
+    const key = choiceKey();
+    try {
+        if (off) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+        unsaved.delete(key);
+    } catch {
+        // Storage is blocked or full.
+        unsaved.set(key, off);
+    }
+    update();
+}
+
+/** Titles without X-Ray data get no button, as it would do nothing. */
+function updateToggle(controls: HTMLElement | null): void {
+    const settings = data && controls?.querySelector('.btnVideoOsdSettings');
+    if (!settings) {
+        toggleButton?.remove();
+        return;
+    }
+
+    if (!toggleButton) {
+        toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        // Jellyfin's own classes, so that it looks like the buttons beside it.
+        toggleButton.className = 'paper-icon-button-light autoSize btnXRay';
+        const icon = document.createElement('span');
+        // Not the people icon: Jellyfin already uses one like it for SyncPlay.
+        icon.className = 'xlargePaperIconButton material-icons recent_actors';
+        icon.setAttribute('aria-hidden', 'true');
+        toggleButton.append(icon);
+        toggleButton.addEventListener('click', toggle);
+    }
+
+    if (settings.previousElementSibling !== toggleButton) settings.before(toggleButton);
+    const title = off ? 'Show X-Ray' : 'Hide X-Ray';
+    if (toggleButton.title === title) return;
+    toggleButton.title = title;
+    toggleButton.setAttribute('aria-label', title);
+    toggleButton.style.opacity = off ? '.5' : '';
+}
+
 /** Gives the title itself if the player never says which version it plays. */
 async function findVersion(titleId: string, isCurrent: () => boolean): Promise<string> {
     for (let i = 0; i < VERSION_TRIES && isCurrent(); i++) {
@@ -101,6 +167,7 @@ async function start(now: typeof playing): Promise<void> {
     data = undefined;
     closeFix();
     if (!now) return;
+    off = readChoice();
     try {
         const id = await findVersion(now.titleId, () => playing === now);
         // Something else may have started in the meantime.
@@ -203,7 +270,10 @@ function update(): void {
     const address = video?.currentSrc ?? '';
     if (id !== playing?.titleId || (id && address !== playing?.address)) void start(id ? { titleId: id, address } : undefined);
 
-    const scene = video ? data?.Scenes.find(s => video.currentTime >= s.Start && video.currentTime < s.End) : undefined;
+    const controls = currentControls();
+    updateToggle(controls);
+
+    const scene = video && !off ? data?.Scenes.find(s => video.currentTime >= s.Start && video.currentTime < s.End) : undefined;
     if (video && data && scene && slot?.isConnected) {
         panel?.remove();
         if (!section || !section.isConnected) {
@@ -223,7 +293,6 @@ function update(): void {
         // Only what is inside the full-screen element can be seen.
         const host = document.fullscreenElement ?? document.body;
         if (panel && panel.parentElement !== host) host.append(panel);
-        const controls = currentControls();
         // Jellyfin's Playback Info opens in the same corner; it is asked for, so it wins.
         const statsOpen = document.querySelector('.playerStats:not(.hide)') !== null;
         const visible = !statsOpen && (video.paused || (controls !== null && !controls.classList.contains('videoOsdBottom-hidden')));
