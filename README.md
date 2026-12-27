@@ -181,6 +181,12 @@ then builds both packages and the manifest that Jellyfin reads.
 `logo.png` is `logo.svg` drawn at 512 x 512 in the middle of a black 1024 x 576 picture, because Jellyfin needs a bitmap
 and crops it to 16:9.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Please open an issue before starting on a pull request, and say
+whether AI tools helped: see [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through
+[SECURITY.md](SECURITY.md), not public issues.
+
 ## Licence
 
 Code and logo: GPL-3.0. The InsightFace models are for non-commercial use only and are downloaded, not included.
