@@ -43,7 +43,7 @@ public class AnalysisQueue(ILibraryManager libraryManager, IUserManager userMana
             .ToList();
     }
 
-    /// <summary>What the admin's rules say about a title, going by the tags and genres of its main version and, for an episode, its series and season.</summary>
+    /// <summary>What the admin's rules say about a title, going by its main version and, for an episode, its series and season.</summary>
     public TitleDecision Decide(Video item, TitleRules rules)
     {
         if (rules.IsEmpty)
@@ -55,6 +55,7 @@ public class AnalysisQueue(ILibraryManager libraryManager, IUserManager userMana
         BaseItem?[] sources = main is Episode episode ? [main, episode.Season, episode.Series] : [main];
         return rules.Decide(
             sources.SelectMany(source => source?.Tags ?? []),
-            sources.SelectMany(source => source?.Genres ?? []));
+            sources.SelectMany(source => source?.Genres ?? []),
+            sources.OfType<BaseItem>().Select(source => (source.Id, source.Name ?? string.Empty)));
     }
 }

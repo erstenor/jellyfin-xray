@@ -29,5 +29,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Like <see cref="VoiceOnlyTags"/>, by genre.</summary>
     public string[] VoiceOnlyGenres { get; set; } = [];
 
-    public TitleRules Rules() => new(SkipTags, VoiceOnlyTags, SkipGenres, VoiceOnlyGenres);
+    /// <summary>Films and shows (a show covering its episodes) that are not analysed.</summary>
+    public Guid[] SkipTitleIds { get; set; } = [];
+
+    /// <summary>Films and shows that get only the audio analysed, like <see cref="VoiceOnlyTags"/>.</summary>
+    public Guid[] VoiceOnlyTitleIds { get; set; } = [];
+
+    public TitleRules Rules() => new(SkipTags, VoiceOnlyTags, SkipGenres, VoiceOnlyGenres, SkipTitleIds, VoiceOnlyTitleIds);
 }
