@@ -1,7 +1,9 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using XRay.Core.Selection;
 
 namespace Jellyfin.Plugin.XRay.Analysis;
 
@@ -39,5 +41,21 @@ public class AnalysisQueue(ILibraryManager libraryManager, IUserManager userMana
         return libraryManager.WithOtherVersions(titles)
             .Where(item => item.IsFileProtocol && File.Exists(item.Path))
             .ToList();
+    }
+
+    /// <summary>What the admin's rules say about a title, going by its main version and, for an episode, its series and season.</summary>
+    public TitleDecision Decide(Video item, TitleRules rules)
+    {
+        if (rules.IsEmpty)
+        {
+            return TitleDecision.Full;
+        }
+
+        var main = libraryManager.MainVersionOf(item);
+        BaseItem?[] sources = main is Episode episode ? [main, episode.Season, episode.Series] : [main];
+        return rules.Decide(
+            sources.SelectMany(source => source?.Tags ?? []),
+            sources.SelectMany(source => source?.Genres ?? []),
+            sources.OfType<BaseItem>().Select(source => (source.Id, source.Name ?? string.Empty)));
     }
 }

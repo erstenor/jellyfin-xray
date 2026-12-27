@@ -33,8 +33,10 @@ X-Ray to another app, see [Use it in your own app](#use-it-in-your-own-app).
 
 ## Install the plugin
 
-Needs Jellyfin 12.4 or 10.11.11 (or newer) on 64-bit Intel/AMD Linux or Windows (Windows is new and
-uses the CPU only, see [Graphics cards](#graphics-cards)). Jellyfin 12.0 to 12.3 are offered the build
+Needs Jellyfin 12.4 or 10.11.11 (or newer) on Linux (64-bit Intel/AMD or ARM64), Windows (64-bit Intel/AMD) or a Mac
+with Apple silicon. ARM64, Macs and Windows are new and recognise faces on the CPU only, see
+[Graphics cards](#graphics-cards). On those, the first run downloads the library that runs the face models (7 to 13 MB);
+the plugin carries only the one for 64-bit Intel/AMD Linux, to stay small. Jellyfin 12.0 to 12.3 are offered the build
 for 10.11 instead, which should work but is not tested there: update Jellyfin to 12.4 to get the one made for 12.
 
 1. In Jellyfin, add the repository `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` and install
@@ -53,6 +55,20 @@ Turning on **trickplay** for a library in Jellyfin gives its titles a rough X-Ra
 The X-Ray button (cards with a person on them) in the web player's controls hides the list, and shows it again. Your
 choice is remembered for you in that browser; other users and other devices keep their own. Titles without X-Ray have no
 button.
+
+## Leave titles out
+
+X-Ray analyses every film and episode in the libraries you choose. To leave some out, such as animated films in a library
+that also holds live action, add rules under **Settings → Titles to leave out**, by film or show, tag or genre:
+
+- **Skip:** not analysed.
+- **Voice only:** for animation. X-Ray is learning to recognise actors by their voices
+  ([#11](https://github.com/jobinlawrance/jellyfin-xray/issues/11)), and these titles will get only that. Until then
+  they are left out too.
+
+Genres mostly come from TMDB, so a rule for **Animation** needs no tagging. A tag or genre on a show covers all its
+episodes. Titles analysed before a rule applied keep their X-Ray. The **Titles** tab shows which rule covers each one,
+and its **Left out** filter lists them all.
 
 ## Recognise more people
 
@@ -77,11 +93,13 @@ not endorsed or certified by TMDB.
 | GPU | Reading the video | Recognising faces |
 |---|---|---|
 | Intel | GPU | GPU |
-| AMD | GPU, untested | CPU |
+| AMD | GPU (tested on a Radeon RX 6750 XT) | CPU |
 | NVIDIA | CPU | GPU, new and untested on a real card |
 
-X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for Linux: on Windows
-everything runs on the CPU for now.
+X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for 64-bit Intel/AMD
+Linux: on ARM64, Macs and Windows everything runs on the CPU for now. Apple's GPU and Neural Engine are planned
+([#15](https://github.com/jobinlawrance/jellyfin-xray/issues/15)), for Jellyfin installed on the Mac itself (Docker on a
+Mac has no GPU).
 
 **NVIDIA** needs driver 580 or newer (for CUDA 13) and a card CUDA 13 supports (Turing or newer: GeForce GTX 16 and RTX 20
 series onward). The first time, X-Ray downloads ONNX Runtime's CUDA build and NVIDIA's CUDA, cuBLAS and cuDNN libraries from
@@ -101,14 +119,15 @@ services:
 If something is missing, Jellyfin's log and the **Copy diagnostics** report say what, and faces are recognised on the
 CPU.
 
-On Windows, X-Ray ships ONNX Runtime (the library that runs the face models) built from Microsoft's source without
-telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts.
+On Windows, X-Ray downloads ONNX Runtime (the library that runs the face models) built from Microsoft's source without
+telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts. ARM64 Linux and Macs get
+Microsoft's own build, which reports nothing there.
 
-**Help wanted:** if you have an NVIDIA or AMD card, please
-[open an issue](https://github.com/jobinlawrance/jellyfin-xray/issues) to say whether it works, with your card's model and
-the **Copy diagnostics** report. Pull requests that add face recognition on AMD cards (for example with MIGraphX) or
-NVIDIA video decoding (NVDEC) are very welcome. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and `FfmpegOptions.cs`
-in `src/XRay.Core`.
+**Help wanted:** GitHub's build machines have no GPU, so graphics cards are tested by volunteers. If you have an NVIDIA,
+AMD or Apple silicon machine, see [TESTERS.md](TESTERS.md): one script tests X-Ray on your hardware in a throwaway
+container and writes a report to paste back. Pull requests that add face recognition on AMD cards (for example with
+MIGraphX) or NVIDIA video decoding (NVDEC) are very welcome too. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and
+`FfmpegOptions.cs` in `src/XRay.Core`.
 
 ## Fix a wrong name
 
@@ -186,6 +205,12 @@ then builds both packages and the manifest that Jellyfin reads.
 
 `logo.png` is `logo.svg` drawn at 512 x 512 in the middle of a black 1024 x 576 picture, because Jellyfin needs a bitmap
 and crops it to 16:9.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Please open an issue before starting on a pull request, and say
+whether AI tools helped: see [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through
+[SECURITY.md](SECURITY.md), not public issues.
 
 ## Licence
 

@@ -12,6 +12,7 @@ using XRay.Core;
 using XRay.Core.Faces;
 using XRay.Core.Media;
 using XRay.Core.Models;
+using XRay.Core.Selection;
 
 namespace Jellyfin.Plugin.XRay.Analysis;
 
@@ -68,8 +69,17 @@ public class AnalysisTask(
         var titles = new List<Video>();
         var grown = new List<Video>();
         var previews = new List<(Video Item, ThumbnailSheets Thumbnails)>();
+        var rules = settings.Rules();
+        var leftOut = new Dictionary<string, int>();
         foreach (var item in queue.Titles(settings.LibraryIds))
         {
+            // Voice only means nothing yet: voice matching isn't built.
+            if (queue.Decide(item, rules) is { Mode: not TitleMode.Full } decision)
+            {
+                leftOut[decision.Rule!] = leftOut.GetValueOrDefault(decision.Rule!) + 1;
+                continue;
+            }
+
             var result = await store.SummarizeAsync(item, cancellationToken).ConfigureAwait(false);
             if (result is { Preview: false })
             {
@@ -90,6 +100,11 @@ public class AnalysisTask(
 
         store.DeleteProgressExcept(titles);
         logger.LogInformation("{Count} titles to analyse, {Previews} of them with trickplay images for a quick result first", titles.Count, previews.Count);
+        foreach (var (rule, count) in leftOut)
+        {
+            logger.LogInformation("{Count} titles left out by the rule for {Rule}", count, rule);
+        }
+
         var renames = await FindRenamesAsync(grown, cancellationToken).ConfigureAwait(false);
         if (titles.Count == 0 && renames.Count == 0)
         {
@@ -270,6 +285,17 @@ public class AnalysisTask(
         http.Timeout = Timeout.InfiniteTimeSpan;
         var downloads = new DownloadReporter(status);
         var models = await new ModelStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Only Linux on x64 carries its library; other systems download theirs once.
+            await new OnnxRuntimeStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "The face recognition library for this system could not be downloaded. X-Ray tries again at the next run");
+            throw;
+        }
+
         if (!settings.UseGpu || !OpenVinoStore.IsSupported)
         {
             return new OnnxFaceAnalyzer(models);

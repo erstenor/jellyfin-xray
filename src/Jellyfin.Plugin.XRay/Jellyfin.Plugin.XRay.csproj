@@ -10,7 +10,6 @@
     <SkiaSharpVersion>3.116.1</SkiaSharpVersion>
     <SkiaSharpVersion Condition="'$(TargetFramework)' == 'net10.0'">3.119.4</SkiaSharpVersion>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <WebFolder>$(MSBuildThisFileDirectory)../../web</WebFolder>
   </PropertyGroup>

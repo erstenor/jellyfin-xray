@@ -1,0 +1,28 @@
+# CodeRabbit reviews every pull request. Settings: https://docs.coderabbit.ai/reference/configuration
+language: en-GB
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "src/**/*.cs"
+      instructions: >
+        X-Ray runs inside users' Jellyfin servers. Flag anything that sends data off the server (telemetry, analytics,
+        uploads of faces, voices or fingerprints), loads GPU libraries into Jellyfin's own process rather than the
+        xray-gpu program, changes or removes fields of the public /XRay API instead of adding them, or writes to the
+        user's media other than the .xray.json result. Downloads must be pinned by checksum.
+    - path: "src/XRay.Core/{Clustering,Labelling,Faces,Voice}/**"
+      instructions: >
+        Changes here alter who gets named. Ask for before/after measurements on real titles (time named, names changed,
+        names that became wrong) if the description doesn't give them, and check that new thresholds aren't tuned to a
+        single film.
+    - path: "src/Jellyfin.Plugin.XRay/Web/*Controller.cs"
+      instructions: The API is public and documented in docs/openapi.yaml, which must change with it.
+    - path: "web/src/**"
+      instructions: >
+        This script is injected into Jellyfin's web player for every user. Check it can't break playback if X-Ray's
+        data is missing or malformed, doesn't leak between users, and works in Jellyfin 10.11 and 12.

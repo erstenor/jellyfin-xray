@@ -54,6 +54,11 @@
     #XRayPage .xray-report-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6em 1.4em;margin-top:.8em}
     #XRayPage .xray-report-actions button{margin:0}
     #XRayPage .xray-report textarea{box-sizing:border-box;width:100%;margin-top:.4em;padding:.7em;border:1px solid var(--xray-line);border-radius:.4em;background:rgba(0,0,0,.2);color:inherit;font:.85em/1.4 monospace;resize:vertical}
+    #XRayPage .xray-rule-add{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-top:.8em}
+    #XRayPage .xray-rule-add select,#XRayPage .xray-rule-add input{padding:.6em .8em;border:1px solid var(--xray-line);border-radius:.4em;background:var(--xray-fill);color:inherit;font:inherit}
+    #XRayPage .xray-rule-add input{flex:1 1 12em;min-width:0}
+    #XRayPage .xray-rule-add select option{color:#000}
+    #XRayPage .xray-rule-add button,#XRayPage #XRayRules button{margin:0}
     @media (max-width:40em){#XRayPage .xray-date{text-align:left}}
   </style>
   <div data-role="content">
@@ -121,6 +126,19 @@
             <div id="XRayLibraries"></div>
           </div>
           <div class="xray-card">
+            <h2>Titles to leave out</h2>
+            <p class="xray-quiet">Leave out films and shows by name, or by tag or genre, for example animated films in a library that also holds live action. A rule on a show covers all its episodes. <b>Voice only</b> is for animation: X-Ray is learning to recognise actors by their voices, and these titles will get just that. Until then they are left out too. Titles already analysed keep their X-Ray.</p>
+            <div id="XRayRules"></div>
+            <p id="XRayNoRules" class="xray-quiet">No rules: every title in the libraries above is analysed.</p>
+            <div class="xray-rule-add">
+              <select id="XRayRuleKind" aria-label="Rule by"><option value="Genre">Genre</option><option value="Tag">Tag</option><option value="Title">Film or show</option></select>
+              <input id="XRayRuleValue" list="XRayRuleChoices" placeholder="For example Animation" aria-label="Genre or tag" autocomplete="off" />
+              <datalist id="XRayRuleChoices"></datalist>
+              <select id="XRayRuleMode" aria-label="What to do"><option value="VoiceOnly">Voice only</option><option value="Skip">Skip</option></select>
+              <button is="emby-button" type="button" id="XRayRuleAdd" class="raised emby-button"><span>Add rule</span></button>
+            </div>
+          </div>
+          <div class="xray-card">
             <h2>More photos of the cast</h2>
             <div class="inputContainer">
               <label class="inputLabel" for="XRayTmdbKey">TMDB API key (optional)</label>
@@ -166,7 +184,17 @@
       var tabs = Array.from(page.querySelectorAll('[role=tab]'));
       var pageSize = 100;
       var problems = { Skipped: 'Skipped: the cast has no photos', Failed: 'Failed: see the Jellyfin log' };
-      var filters = [['', 'All'], ['Analysed', 'Analysed'], ['Preview', 'Rough'], ['Waiting', 'Waiting'], ['Problem', 'Problems']];
+      var filters = [['', 'All'], ['Analysed', 'Analysed'], ['Preview', 'Rough'], ['Waiting', 'Waiting'], ['LeftOut', 'Left out'], ['Problem', 'Problems']];
+      var ruleFields = {
+        Skip: { Tag: 'SkipTags', Genre: 'SkipGenres', Title: 'SkipTitleIds' },
+        VoiceOnly: { Tag: 'VoiceOnlyTags', Genre: 'VoiceOnlyGenres', Title: 'VoiceOnlyTitleIds' }
+      };
+      var kindNames = { Tag: 'Tag', Genre: 'Genre', Title: 'Title' };
+      var titleChoices = {};
+      var titleSearch = 0;
+      var modeNames = { Skip: 'Skip', VoiceOnly: 'Voice only' };
+      var rules = [];
+      var choices = { Tag: [], Genre: [], Title: [] };
       var task = null;
       var run = null;
       var timer = 0;
@@ -302,12 +330,17 @@
         }));
       }
 
+      // Left out counts every title a rule covers, also those analysed before the rule, which keep their X-Ray.
+      function matchesFilter(row, chosen) {
+        return !chosen || (chosen === 'LeftOut' ? row.leftOut : row.state === chosen);
+      }
+
       function showTiles(rows) {
         var tiles = find('XRayTiles');
         tiles.replaceChildren();
         filters.slice(1).forEach(function (f) {
-          var count = rows.filter(function (row) { return row.state === f[0]; }).length;
-          if (f[0] === 'Problem' && !count) return;
+          var count = rows.filter(function (row) { return matchesFilter(row, f[0]); }).length;
+          if ((f[0] === 'Problem' || f[0] === 'LeftOut') && !count) return;
           var tile = add(tiles, 'div', '', 'xray-tile');
           add(tile, 'b', String(count));
           add(tile, 'span', f[1], 'xray-dot ' + f[0]);
@@ -326,10 +359,13 @@
             id: t.Id,
             title: t.Title,
             made: t.AnalysedUtc,
-            state: problem[t.Id] ? 'Problem' : t.State,
+            state: problem[t.Id] ? 'Problem' : t.Mode && t.Mode !== 'Full' && t.State === 'Waiting' ? 'LeftOut' : t.State,
+            leftOut: !!t.Mode && t.Mode !== 'Full',
             now: now,
             text: now ? 'Being analysed now'
-              : problem[t.Id] || (t.State === 'Analysed' ? 'Analysed'
+              : problem[t.Id] || (t.State === 'Waiting' && t.Mode === 'Skip' ? 'Left out: ' + t.Rule
+                : t.State === 'Waiting' && t.Mode === 'VoiceOnly' ? 'Voice only (' + t.Rule + '): waiting for voice matching'
+                : t.State === 'Analysed' ? 'Analysed' + (t.Mode && t.Mode !== 'Full' ? '. Kept, though ' + t.Rule + ' now leaves it out' : '')
                 : (t.State === 'Preview' ? 'Rough, full one to come' : 'Waiting') + (t.Started ? '. Partly done, will carry on' : ''))
           };
         }).sort(function (a, b) { return Date.parse(b.made || 0) - Date.parse(a.made || 0); });
@@ -361,7 +397,7 @@
         rowsKey = key;
         showTiles(rows);
         var matching = rows.filter(function (row) {
-          return (!filter || row.state === filter) && row.title.toLowerCase().includes(search);
+          return matchesFilter(row, filter) && row.title.toLowerCase().includes(search);
         });
         find('XRayResults').replaceChildren.apply(find('XRayResults'), matching.slice(0, shown).map(showTitle));
         find('XRayMore').hidden = matching.length <= shown;
@@ -477,7 +513,8 @@
           var chosen = config.LibraryIds.map(function (id) { return id.replace(/-/g, ''); });
           var list = find('XRayLibraries');
           list.replaceChildren();
-          results[1].filter(function (f) { return !f.CollectionType || f.CollectionType === 'movies' || f.CollectionType === 'tvshows'; }).forEach(function (folder) {
+          var folders = results[1].filter(function (f) { return !f.CollectionType || f.CollectionType === 'movies' || f.CollectionType === 'tvshows'; });
+          folders.forEach(function (folder) {
             var label = document.createElement('label');
             var box = document.createElement('input');
             box.type = 'checkbox';
@@ -491,9 +528,131 @@
           });
           find('XRayUseGpu').checked = config.UseGpu;
           find('XRayTmdbKey').value = config.TmdbKey || '';
+          rules = [];
+          Object.keys(ruleFields).forEach(function (mode) {
+            Object.keys(ruleFields[mode]).forEach(function (kind) {
+              (config[ruleFields[mode][kind]] || []).forEach(function (value) {
+                rules.push(kind === 'Title' ? { mode: mode, kind: kind, id: value, value: '' } : { mode: mode, kind: kind, value: value });
+              });
+            });
+          });
+          showRules();
+          nameTitles();
+          loadChoices(chosen.length ? chosen : folders.map(function (f) { return f.ItemId; }));
           return chosen.length > 0;
         });
       }
+
+      function titleLabel(item) {
+        return item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : '') + (item.Type === 'Series' ? ', show' : '');
+      }
+
+      function sameId(a, b) { return a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase(); }
+
+      function nameTitles() {
+        var unnamed = rules.filter(function (r) { return r.kind === 'Title'; });
+        if (!unnamed.length) return;
+        ApiClient.getJSON(ApiClient.getUrl('Items', { Ids: unnamed.map(function (r) { return r.id; }).join(','), UserId: ApiClient.getCurrentUserId() })).then(function (result) {
+          unnamed.forEach(function (rule) {
+            var item = (result.Items || []).find(function (i) { return sameId(i.Id, rule.id); });
+            rule.value = item ? titleLabel(item) : 'no longer in the library';
+          });
+          showRules();
+        }).catch(function () { /* The rules still work; only their names are missing. */ });
+      }
+
+      function showRules() {
+        var list = find('XRayRules');
+        list.replaceChildren();
+        rules.forEach(function (rule, index) {
+          var row = add(list, 'div', '', 'xray-row');
+          add(add(row, 'div', '', 'xray-text'), 'p', kindNames[rule.kind] + ' "' + (rule.value || '…') + '"');
+          add(row, 'div', modeNames[rule.mode], 'xray-state');
+          addButton(add(row, 'div', '', 'xray-actions'), 'Remove', '', function () {
+            rules.splice(index, 1);
+            showRules();
+          });
+        });
+        find('XRayNoRules').hidden = rules.length > 0;
+      }
+
+      // Suggests what is actually used in the chosen libraries, or in all of them before any is chosen. Jellyfin lists none without a library.
+      function loadChoices(libraries) {
+        var query = { UserId: ApiClient.getCurrentUserId(), IncludeItemTypes: 'Movie,Series,Episode', Recursive: true };
+        Promise.all(libraries.map(function (parent) {
+          var forParent = Object.assign({ ParentId: parent }, query);
+          return ApiClient.getJSON(ApiClient.getUrl('Items/Filters', forParent)).catch(function () { return {}; });
+        })).then(function (results) {
+          var tags = {}, genres = {};
+          results.forEach(function (r) {
+            (r.Tags || []).forEach(function (t) { tags[t] = true; });
+            (r.Genres || []).forEach(function (g) { genres[g] = true; });
+          });
+          choices.Tag = Object.keys(tags).sort();
+          choices.Genre = Object.keys(genres).sort();
+          showChoices();
+        });
+      }
+
+      function showChoices() {
+        var kind = find('XRayRuleKind').value;
+        var list = find('XRayRuleChoices');
+        list.replaceChildren();
+        choices[kind].forEach(function (value) { add(list, 'option').value = value; });
+        find('XRayRuleValue').placeholder = { Genre: 'For example Animation', Tag: 'For example animated', Title: 'Type a film or show' }[kind];
+      }
+
+      // Titles are too many to list, so they are searched as the admin types.
+      function searchTitles() {
+        var term = find('XRayRuleValue').value.trim();
+        if (find('XRayRuleKind').value !== 'Title' || term.length < 2 || titleChoices[term]) return;
+        var asked = ++titleSearch;
+        ApiClient.getJSON(ApiClient.getUrl('Items', {
+          UserId: ApiClient.getCurrentUserId(), SearchTerm: term, IncludeItemTypes: 'Movie,Series', Recursive: true, Limit: 20, Fields: 'ProductionYear'
+        })).then(function (result) {
+          if (asked !== titleSearch) return;
+          titleChoices = {};
+          (result.Items || []).forEach(function (item) { titleChoices[titleLabel(item)] = item.Id; });
+          choices.Title = Object.keys(titleChoices);
+          showChoices();
+        }).catch(function () { /* Typing again searches again. */ });
+      }
+
+      var searchTimer = 0;
+      find('XRayRuleValue').addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(searchTitles, 250);
+      });
+      find('XRayRuleKind').addEventListener('change', function () {
+        find('XRayRuleValue').value = '';
+        showChoices();
+      });
+      find('XRayRuleAdd').addEventListener('click', function () {
+        var value = find('XRayRuleValue').value.trim();
+        var kind = find('XRayRuleKind').value;
+        if (!value) return;
+        var id = kind === 'Title' ? titleChoices[value] : null;
+        if (kind === 'Title' && !id) {
+          Dashboard.alert('Choose a film or show from the list that appears as you type.');
+          return;
+        }
+        var exists = rules.some(function (r) {
+          return r.kind === kind && (kind === 'Title' ? sameId(r.id, id) : r.value.toLowerCase() === value.toLowerCase());
+        });
+        if (exists) {
+          Dashboard.alert('There is already a rule for that ' + (kind === 'Title' ? 'title' : kind.toLowerCase()) + '.');
+          return;
+        }
+        rules.push(kind === 'Title' ? { mode: find('XRayRuleMode').value, kind: kind, id: id, value: value } : { mode: find('XRayRuleMode').value, kind: kind, value: value });
+        find('XRayRuleValue').value = '';
+        showRules();
+      });
+      find('XRayRuleValue').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          find('XRayRuleAdd').click();
+        }
+      });
 
       find('XRayForm').addEventListener('submit', function (event) {
         event.preventDefault();
@@ -502,6 +661,12 @@
           config.LibraryIds = Array.from(page.querySelectorAll('#XRayLibraries input:checked'), function (box) { return box.value; });
           config.UseGpu = find('XRayUseGpu').checked;
           config.TmdbKey = find('XRayTmdbKey').value.trim();
+          Object.keys(ruleFields).forEach(function (mode) {
+            Object.keys(ruleFields[mode]).forEach(function (kind) {
+              config[ruleFields[mode][kind]] = rules.filter(function (r) { return r.mode === mode && r.kind === kind; })
+                .map(function (r) { return kind === 'Title' ? r.id : r.value; });
+            });
+          });
           return ApiClient.updatePluginConfiguration(pluginId, config);
         }).then(function (result) {
           titlesKey = '';

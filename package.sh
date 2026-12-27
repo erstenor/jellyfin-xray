@@ -9,20 +9,6 @@ base=$(sed -n 's:.*<BaseVersion>\(.*\)</BaseVersion>.*:\1:p' Directory.Build.pro
 address=${1:-https://github.com/jobinlawrance/jellyfin-xray/releases/download/v$base}
 previous=${2:-}
 dotnet build src/Jellyfin.Plugin.XRay -c Release
-# ONNX Runtime for Windows comes from our own build without telemetry (.github/workflows/onnxruntime-windows.yml), not
-# from Microsoft's package. Its files are kept in the release onnxruntime-win-<version> and must match the checksums in
-# onnxruntime-windows.sha256.
-ort=$(sed -n 's:.*Include="Microsoft.ML.OnnxRuntime" Version="\([^"]*\)".*:\1:p' src/XRay.Core/XRay.Core.csproj)
-windows="obj/onnxruntime-win-x64-$ort"
-if ! (cd "$windows" 2>/dev/null && sha256sum --quiet -c ../../onnxruntime-windows.sha256); then
-    rm -rf "$windows"
-    mkdir -p "$windows"
-    for file in onnxruntime.dll onnxruntime_providers_shared.dll; do
-        curl -fsSL --retry 3 -o "$windows/$file" \
-            "https://github.com/jobinlawrance/jellyfin-xray/releases/download/onnxruntime-win-$ort/$file"
-    done
-    (cd "$windows" && sha256sum -c ../../onnxruntime-windows.sha256)
-fi
 dotnet publish src/XRay.GpuWorker -c Release
 rm -rf dist
 mkdir dist
@@ -32,13 +18,14 @@ package() { # <.NET version> <plugin version> <Jellyfin series> <oldest Jellyfin
     out="dist/jellyfin-$3/X-Ray_$2"
     mkdir -p "$out"
     # An explicit list: shipping a second copy of anything the server provides breaks plugin loading.
-    for file in Jellyfin.Plugin.XRay.dll XRay.Core.dll Microsoft.ML.OnnxRuntime.dll System.Numerics.Tensors.dll \
-        libonnxruntime.so libonnxruntime_providers_shared.so; do
-        cp "src/Jellyfin.Plugin.XRay/bin/Release/$1/linux-x64/$file" "$out/"
+    for file in Jellyfin.Plugin.XRay.dll XRay.Core.dll Microsoft.ML.OnnxRuntime.dll System.Numerics.Tensors.dll; do
+        cp "src/Jellyfin.Plugin.XRay/bin/Release/$1/$file" "$out/"
     done
-    # Each system loads its own library by name (libonnxruntime.so on Linux, onnxruntime.dll on Windows) from the
-    # plugin's folder, so one zip serves both. xray-gpu, the Intel GPU helper, is Linux only and unused on Windows.
-    cp "$windows/onnxruntime.dll" "$windows/onnxruntime_providers_shared.dll" "$out/"
+    # ONNX Runtime finds its library under runtimes/<system>/native. Only Linux on x64 is carried: other systems
+    # download theirs on first use (OnnxRuntimeStore, files from tools/onnxruntime-release.sh).
+    mkdir -p "$out/runtimes/linux-x64/native"
+    cp src/Jellyfin.Plugin.XRay/bin/Release/"$1"/runtimes/linux-x64/native/libonnxruntime* "$out/runtimes/linux-x64/native/"
+    # xray-gpu, the GPU helper, is for Linux on x64 only.
     cp src/XRay.GpuWorker/bin/Release/net10.0/linux-x64/publish/xray-gpu "$out/"
     cp logo.png "$out/"
     python3 - "$out" "$2" "$4" "$address" "$3" <<'PY'
@@ -61,8 +48,8 @@ assemblies = ["Jellyfin.Plugin.XRay.dll", "XRay.Core.dll", "Microsoft.ML.OnnxRun
 
 package = pathlib.Path("dist") / f"x-ray_{version}.zip"
 with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
-    for file in sorted(folder.iterdir()):
-        archive.write(file, file.name)
+    for file in sorted(path for path in folder.rglob("*") if path.is_file()):
+        archive.write(file, file.relative_to(folder).as_posix())
 
 # Jellyfin shows this picture in its list of plugins, before and after installing.
 about["imageUrl"] = "https://raw.githubusercontent.com/jobinlawrance/jellyfin-xray/main/logo.png"

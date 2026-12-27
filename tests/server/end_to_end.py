@@ -51,7 +51,7 @@ def wait(what, check, seconds, every=5):
     sys.exit(f"Timed out waiting for {what}")
 
 
-def main(base, movies):
+def main(base, movies, use_gpu=False):
     server = Server(base)
     step("Waiting for Jellyfin")
     # While starting, Jellyfin can answer without the server's details.
@@ -97,7 +97,7 @@ def main(base, movies):
     step("Analysis")
     config = server.call("GET", f"/Plugins/{PLUGIN}/Configuration")
     config["LibraryIds"] = [library["ItemId"]]
-    config["UseGpu"] = False
+    config["UseGpu"] = use_gpu
     server.call("POST", f"/Plugins/{PLUGIN}/Configuration", config)
     task = next(t for t in server.call("GET", "/ScheduledTasks") if t["Key"] == "XRayAnalysis")
     server.call("POST", f"/ScheduledTasks/Running/{task['Id']}")
@@ -125,4 +125,6 @@ def main(base, movies):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    # --gpu leaves "Use the GPU" on, for hardware tests; CI has no GPU.
+    arguments = [a for a in sys.argv[1:] if a != "--gpu"]
+    main(arguments[0], arguments[1], use_gpu="--gpu" in sys.argv)

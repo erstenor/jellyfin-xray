@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Jellyfin's packages must match the server versions the plugin targets, so they are updated by hand.
+      everything-else:
+        patterns: ["*"]
+        exclude-patterns: ["Jellyfin.*", "Microsoft.ML.OnnxRuntime*", "Intel.ML.OnnxRuntime*"]
+    ignore:
+      - dependency-name: "Jellyfin.*"
+      # ONNX Runtime upgrades need the Windows build and the CUDA folder rebuilt to the same version.
+      - dependency-name: "Microsoft.ML.OnnxRuntime*"
+      - dependency-name: "Intel.ML.OnnxRuntime*"
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
