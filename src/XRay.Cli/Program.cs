@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Intel.ML.OnnxRuntime.EP.OpenVINO;
 using Microsoft.Extensions.Logging;
+using Microsoft.ML.OnnxRuntime.EP.WebGpu;
 using XRay.Cli;
 using XRay.Core;
 using XRay.Core.Faces;
@@ -11,6 +12,13 @@ using XRay.Core.Media;
 using XRay.Core.Models;
 
 // Development tool: runs the pipeline on one file without a Jellyfin server.
+if (args is ["gpu-trial", var trialVideo, var trialModels, .. var rest])
+{
+    return await GpuTrial.RunAsync(trialVideo, trialModels, WebGpuEp.GetLibraryPath(), rest.Length > 0 ? int.Parse(rest[0], CultureInfo.InvariantCulture) : 20, new ConsoleLogger(), CancellationToken.None);
+}
+
+var webGpu = args.Contains("--webgpu");
+args = args.Where(arg => arg != "--webgpu").ToArray();
 var useGpu = !args.Contains("--cpu");
 args = args.Where(arg => arg != "--cpu").ToArray();
 var faceModels = args.Contains("--free-models") ? FaceModels.Free : FaceModels.InsightFace;
@@ -27,6 +35,8 @@ args = args.Where(arg => !arg.StartsWith("--trickplay=", StringComparison.Ordina
 if (args.Length < 3)
 {
     Console.Error.WriteLine("Usage: xray <video> <portraits-folder> <models-folder> [output-folder] [--cpu] [--no-report] [--free-models] [--group-similarity=<number>] [--stranger-similarity=<number>] [--trickplay=<folder of 320 px, 10x10, 10 s sheets>]");
+    Console.Error.WriteLine("   or: xray gpu-trial <video> <models-folder> [places in the video, 20 by default]");
+    Console.Error.WriteLine("--webgpu recognises faces through Vulkan, for AMD cards. gpu-trial compares that with the processor.");
     Console.Error.WriteLine("Uses an Intel GPU on Linux when there is one; --cpu turns that off.");
     Console.Error.WriteLine("Uses InsightFace's models, which are for non-commercial use only; --free-models uses YuNet and AuraFace.");
     Console.Error.WriteLine("The two similarities replace the cut-offs of those models. Trying others in the same output folder does not read the video again.");
@@ -52,7 +62,7 @@ var cast = Directory.GetFiles(args[1])
     .ToList();
 
 var renderNode = useGpu && Directory.Exists("/dev/dri") ? Directory.GetFiles("/dev/dri", "renderD*").Order().FirstOrDefault() : null;
-using var analyzer = (renderNode is null ? null : OnnxFaceAnalyzer.TryCreateOnGpu(models, OpenVINOEp.GetLibraryPath(), logger, Environment.ProcessorCount))
+using var analyzer = (renderNode is null ? null : OnnxFaceAnalyzer.TryCreateOnGpu(models, webGpu ? WebGpuEp.GetLibraryPath() : OpenVINOEp.GetLibraryPath(), logger, Environment.ProcessorCount))
     ?? new OnnxFaceAnalyzer(models, Environment.ProcessorCount);
 var pipeline = new XRayPipeline(analyzer, new FfmpegOptions { VaapiDevice = renderNode }, logger);
 var started = Stopwatch.GetTimestamp();
