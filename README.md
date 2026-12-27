@@ -48,6 +48,19 @@ for 10.11 instead, which should work but is not tested there: update Jellyfin to
 
 Turning on **trickplay** for a library in Jellyfin gives its titles a rough X-Ray much sooner.
 
+## Leave titles out
+
+X-Ray analyses every film and episode in the libraries you choose. To leave some out, such as animated films in a library
+that also holds live action, add rules under **Settings → Titles to leave out**, by tag or genre:
+
+- **Skip:** not analysed.
+- **Voice only:** for animation. X-Ray is learning to recognise actors by their voices
+  ([#11](https://github.com/jobinlawrance/jellyfin-xray/issues/11)), and these titles will get only that. Until then
+  they are left out too.
+
+Genres mostly come from TMDB, so a rule for **Animation** needs no tagging. A tag or genre on a show covers all its
+episodes. Titles analysed before a rule applied keep their X-Ray, and the **Titles** tab shows which rule left each one out.
+
 ## Recognise more people
 
 X-Ray can only name people in Jellyfin's cast list, and Jellyfin keeps just the first 15 for each title. **Raising that
