@@ -163,9 +163,9 @@ public sealed class CastLabeller
         foreach (var c in Enumerable.Range(0, clusters.Count).Where(c => named[c] is null))
         {
             var p = Enumerable.Range(0, cast.Count).MaxBy(p => similarity[c, p]);
+            var sameName = clusters.Where((_, i) => named[i]?.CastIndex == cast[p].CastIndex);
             if (similarity[c, p] >= MinExtraSimilarity
-                && clusters.Where((_, other) => named[other]?.CastIndex == cast[p].CastIndex)
-                    .Any(other => VectorMath.Dot(other.Embedding, clusters[c].Embedding) >= MinDoubleSimilarity))
+                && sameName.Any(cluster => VectorMath.Dot(cluster.Embedding, clusters[c].Embedding) >= MinDoubleSimilarity))
             {
                 labels[c] = createLabel(c, p);
             }
