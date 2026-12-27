@@ -1,5 +1,5 @@
 # Tries X-Ray on Windows, on GitHub's runner (no GPU): the face models on our own ONNX Runtime build, then the plugin in
-# a real Jellyfin from the startup wizard to the names in a scene. The film is a public domain one, Night of the Living
+# a real Jellyfin from the startup wizard to the names in a scene, downloading that build on first use as servers do. The film is a public domain one, Night of the Living
 # Dead (1968), cut to three minutes from the Internet Archive. Run by hand; nothing is released.
 name: Windows test
 
@@ -9,7 +9,18 @@ on:
       ref:
         description: Branch or commit to test
         required: true
-        default: windows
+        default: main
+  # Windows downloads its ONNX Runtime library on first use.
+  pull_request:
+    paths:
+      - package.sh
+      - src/XRay.Core/Faces/OnnxRuntimeStore.cs
+      - src/**/*.csproj
+      - .github/workflows/windows-test.yml
+
+concurrency:
+  group: windows-test-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
@@ -48,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
@@ -95,10 +106,21 @@ jobs:
           dotnet build src/XRay.Cli -c Release -v q
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $out = "src/XRay.Cli/bin/Release/net9.0"
-          # Swap Microsoft's copies for the plugin's, built without telemetry, wherever the build put them.
-          $ours = (Get-FileHash plugin/onnxruntime.dll).Hash
+          # Swap Microsoft's copies for ours, built without telemetry, from the release the plugin downloads them from.
+          New-Item -ItemType Directory -Force ours | Out-Null
+          foreach ($file in "onnxruntime.dll", "onnxruntime_providers_shared.dll") {
+            Invoke-WebRequest "https://github.com/jobinlawrance/jellyfin-xray/releases/download/onnxruntime-1.32.0/win-x64-$file.gz" -OutFile "ours/$file.gz"
+            $packed = [IO.File]::OpenRead("ours/$file.gz")
+            $unpacked = [IO.File]::Create("ours/$file")
+            ([IO.Compression.GZipStream]::new($packed, [IO.Compression.CompressionMode]::Decompress)).CopyTo($unpacked)
+            $unpacked.Close(); $packed.Close()
+          }
+          Get-Content onnxruntime-windows.sha256 | ForEach-Object {
+            $hash, $name = $_ -split ' \*'
+            if ((Get-FileHash "ours/$name").Hash -ne $hash.ToUpper()) { throw "$name failed its checksum" }
+          }
           Get-ChildItem $out -Recurse -Include onnxruntime.dll, onnxruntime_providers_shared.dll | ForEach-Object {
-            Copy-Item "plugin/$($_.Name)" $_.FullName -Force
+            Copy-Item "ours/$($_.Name)" $_.FullName -Force
             "{0}  {1}" -f (Get-FileHash $_.FullName).Hash, $_.FullName
           }
           dotnet "$out/xray.dll" $env:FILM portraits models --cpu 2>&1 | Tee-Object cli.txt

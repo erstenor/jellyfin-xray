@@ -285,6 +285,17 @@ public class AnalysisTask(
         http.Timeout = Timeout.InfiniteTimeSpan;
         var downloads = new DownloadReporter(status);
         var models = await new ModelStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Only Linux on x64 carries its library; other systems download theirs once.
+            await new OnnxRuntimeStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "The face recognition library for this system could not be downloaded. X-Ray tries again at the next run");
+            throw;
+        }
+
         if (!settings.UseGpu || !OpenVinoStore.IsSupported)
         {
             return new OnnxFaceAnalyzer(models);

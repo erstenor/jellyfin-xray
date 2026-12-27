@@ -33,8 +33,10 @@ X-Ray to another app, see [Use it in your own app](#use-it-in-your-own-app).
 
 ## Install the plugin
 
-Needs Jellyfin 12.4 or 10.11.11 (or newer) on 64-bit Intel/AMD Linux or Windows (Windows is new and
-uses the CPU only, see [Graphics cards](#graphics-cards)). Jellyfin 12.0 to 12.3 are offered the build
+Needs Jellyfin 12.4 or 10.11.11 (or newer) on Linux (64-bit Intel/AMD or ARM64), Windows (64-bit Intel/AMD) or a Mac
+with Apple silicon. ARM64, Macs and Windows are new and recognise faces on the CPU only, see
+[Graphics cards](#graphics-cards). On those, the first run downloads the library that runs the face models (7 to 13 MB);
+the plugin carries only the one for 64-bit Intel/AMD Linux, to stay small. Jellyfin 12.0 to 12.3 are offered the build
 for 10.11 instead, which should work but is not tested there: update Jellyfin to 12.4 to get the one made for 12.
 
 1. In Jellyfin, add the repository `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` and install
@@ -88,8 +90,10 @@ not endorsed or certified by TMDB.
 | AMD | GPU (tested on a Radeon RX 6750 XT) | CPU |
 | NVIDIA | CPU | GPU, new and untested on a real card |
 
-X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for Linux: on Windows
-everything runs on the CPU for now.
+X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for 64-bit Intel/AMD
+Linux: on ARM64, Macs and Windows everything runs on the CPU for now. Apple's GPU and Neural Engine are planned
+([#15](https://github.com/jobinlawrance/jellyfin-xray/issues/15)), for Jellyfin installed on the Mac itself (Docker on a
+Mac has no GPU).
 
 **NVIDIA** needs driver 580 or newer (for CUDA 13) and a card CUDA 13 supports (Turing or newer: GeForce GTX 16 and RTX 20
 series onward). The first time, X-Ray downloads ONNX Runtime's CUDA build and NVIDIA's CUDA, cuBLAS and cuDNN libraries from
@@ -109,8 +113,9 @@ services:
 If something is missing, Jellyfin's log and the **Copy diagnostics** report say what, and faces are recognised on the
 CPU.
 
-On Windows, X-Ray ships ONNX Runtime (the library that runs the face models) built from Microsoft's source without
-telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts.
+On Windows, X-Ray downloads ONNX Runtime (the library that runs the face models) built from Microsoft's source without
+telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts. ARM64 Linux and Macs get
+Microsoft's own build, which reports nothing there.
 
 **Help wanted:** GitHub's build machines have no GPU, so graphics cards are tested by volunteers. If you have an NVIDIA,
 AMD or Apple silicon machine, see [TESTERS.md](TESTERS.md): one script tests X-Ray on your hardware in a throwaway
