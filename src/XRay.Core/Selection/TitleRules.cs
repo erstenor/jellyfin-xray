@@ -41,6 +41,7 @@ public sealed class TitleRules
 
     public bool IsEmpty => _skipTags.Count + _voiceOnlyTags.Count + _skipGenres.Count + _voiceOnlyGenres.Count == 0;
 
+    /// <summary>Decides how much of a title to analyse.</summary>
     /// <param name="tags">The title's tags, with those of its series and season for an episode.</param>
     /// <param name="genres">Its genres, likewise.</param>
     public TitleDecision Decide(IEnumerable<string> tags, IEnumerable<string> genres)

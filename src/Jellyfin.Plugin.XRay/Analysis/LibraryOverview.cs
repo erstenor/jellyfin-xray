@@ -12,6 +12,7 @@ public enum TitleState
     Analysed
 }
 
+/// <summary>One title in the chosen libraries, and how far its analysis is.</summary>
 /// <param name="Started">The full analysis has begun and will carry on from where it stopped.</param>
 /// <param name="AnalysedUtc">When the saved result was made.</param>
 /// <param name="ReadOnlyMedia">The result could not be saved next to the media.</param>
