@@ -441,6 +441,13 @@ components:
         Started: { type: boolean, description: "The full analysis has begun and will carry on where it stopped." }
         AnalysedUtc: { type: string, format: date-time, description: "When the result was made. Missing if there is none." }
         ReadOnlyMedia: { type: boolean, description: "The result could not be saved next to the media." }
+        Mode:
+          type: string
+          enum: [Full, VoiceOnly, Skip]
+          description: >
+            What the admin's tag and genre rules say about the title. VoiceOnly titles are not analysed until voice
+            matching exists. A title analysed before a rule applied keeps its result. Since version 0.1.17.
+        Rule: { type: string, example: "genre \"Animation\"", description: "The rule behind a Mode other than Full. Since version 0.1.17." }
     Status:
       type: object
       required: [Stage, UsesGpu, TitleId, TitleProgress, Total, Finished, Skipped, Failed, Next, Results]
