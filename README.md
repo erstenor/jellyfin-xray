@@ -51,7 +51,7 @@ Turning on **trickplay** for a library in Jellyfin gives its titles a rough X-Ra
 ## Leave titles out
 
 X-Ray analyses every film and episode in the libraries you choose. To leave some out, such as animated films in a library
-that also holds live action, add rules under **Settings → Titles to leave out**, by tag or genre:
+that also holds live action, add rules under **Settings → Titles to leave out**, by film or show, tag or genre:
 
 - **Skip:** not analysed.
 - **Voice only:** for animation. X-Ray is learning to recognise actors by their voices
@@ -59,7 +59,8 @@ that also holds live action, add rules under **Settings → Titles to leave out*
   they are left out too.
 
 Genres mostly come from TMDB, so a rule for **Animation** needs no tagging. A tag or genre on a show covers all its
-episodes. Titles analysed before a rule applied keep their X-Ray, and the **Titles** tab shows which rule left each one out.
+episodes. Titles analysed before a rule applied keep their X-Ray. The **Titles** tab shows which rule covers each one,
+and its **Left out** filter lists them all.
 
 ## Recognise more people
 

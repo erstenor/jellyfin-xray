@@ -35,6 +35,28 @@ public sealed class TitleRulesTests
     }
 
     [Fact]
+    public void MatchesTitles_SeriesCoveringEpisodes()
+    {
+        var show = Guid.NewGuid();
+        var film = Guid.NewGuid();
+        var rules = new TitleRules(null, null, null, ["Animation"], skipTitles: [show], voiceOnlyTitles: [film]);
+
+        Assert.False(rules.IsEmpty);
+        Assert.Equal(new TitleDecision(TitleMode.Skip, "title \"Bad Monkey\""), rules.Decide([], [], [(Guid.NewGuid(), "Pilot"), (Guid.NewGuid(), "Season 1"), (show, "Bad Monkey")]));
+        Assert.Equal(new TitleDecision(TitleMode.VoiceOnly, "title \"Charade\""), rules.Decide([], [], [(film, "Charade")]));
+        Assert.Equal(TitleDecision.Full, rules.Decide([], [], [(Guid.NewGuid(), "Other")]));
+    }
+
+    [Fact]
+    public void SkippedTitleWinsOverVoiceOnlyGenre()
+    {
+        var film = Guid.NewGuid();
+        var rules = new TitleRules(null, null, null, ["Animation"], skipTitles: [film]);
+
+        Assert.Equal(TitleMode.Skip, rules.Decide([], ["Animation"], [(film, "Toy Story")]).Mode);
+    }
+
+    [Fact]
     public void IgnoresBlankValues()
     {
         var rules = new TitleRules(["no-xray"], null, null, null);

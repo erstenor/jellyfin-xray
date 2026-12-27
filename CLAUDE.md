@@ -43,7 +43,7 @@ Suggested solution layout: `XRay.Core` (pipeline, shared), `Jellyfin.Plugin.XRay
 ## v1 scope and behaviour
 
 - Movies **and** TV. TV: match each episode against series regulars + that episode's guest stars; skip intro/recap segments (e.g. from Intro Skipper), read from Jellyfin's media segments both when analysing and when showing names, as they are often found later.
-- Libraries are opted in by admins (they exclude animation, documentaries, home videos, etc.). No genre auto-skip: titles are left out only by rules the admin adds (Skip or Voice only, by tag or genre, a show's tags and genres covering its episodes; `TitleRules`, #21). Voice only skips the title until voice matching ships.
+- Libraries are opted in by admins (they exclude animation, documentaries, home videos, etc.). No genre auto-skip: titles are left out only by rules the admin adds (Skip or Voice only, by film or show, tag or genre, a show's rules covering its episodes; `TitleRules`, #21). Voice only skips the title until voice matching ships.
 - Backfill order: **newly added first, then recently watched / in progress**.
 - **Throttle** analysis while anyone is streaming or transcoding.
 - Store results **next to the media**; fall back to the plugin data folder if the media is read-only (warn the admin).
