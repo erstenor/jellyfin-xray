@@ -1,0 +1,107 @@
+# Tries X-Ray where the plugin downloads its face recognition library on first use, on GitHub's runners (no GPU):
+# ARM64 Linux in Jellyfin's Docker image, and a Mac with Apple silicon running Jellyfin natively. Each goes from the
+# startup wizard to the names in a scene of Night of the Living Dead (1968), cut to three minutes. Runs when packaging
+# or library loading changes, and by hand; nothing is released.
+name: Platform test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package.sh
+      - src/XRay.Core/Faces/OnnxRuntimeStore.cs
+      - src/**/*.csproj
+      - tools/hardware-test.sh
+      - .github/workflows/platform-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JELLYFIN_MAC: https://repo.jellyfin.org/files/server/macos/stable/v12.4/arm64/jellyfin_12.4-arm64.tar.xz
+  FILM: https://archive.org/download/night_of_the_living_dead_dvd/Night.mp4
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Package
+        run: ./package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: dist/*.zip
+          retention-days: 3
+
+  linux-arm64:
+    needs: package
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: plugin-zips
+      - name: Run X-Ray in Jellyfin's Docker image
+        run: bash tools/hardware-test.sh --gpu none --zip plugin-zips/x-ray_*.10.zip
+      - name: Report
+        if: always()
+        run: cat xray-hardware-report.md 2>/dev/null || true
+
+  macos:
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: plugin-zips
+      - uses: actions/cache@v4
+        with:
+          path: downloads
+          key: jellyfin-macos-12.4
+
+      - name: Get Jellyfin, ffmpeg, the plugin and the film
+        run: |
+          set -eu
+          mkdir -p downloads
+          [ -f downloads/jellyfin.tar.xz ] || curl -fsSL -o downloads/jellyfin.tar.xz "$JELLYFIN_MAC"
+          tar -xJf downloads/jellyfin.tar.xz -C "$RUNNER_TEMP"
+          # The archive has no ffmpeg; Jellyfin's Mac app bundles one built like Homebrew's.
+          brew install --quiet ffmpeg
+          data="$RUNNER_TEMP/jellyfin-data"
+          mkdir -p "$data/plugins/X-Ray"
+          unzip -q plugin-zips/x-ray_*.10.zip -d "$data/plugins/X-Ray"
+          ls -la "$data/plugins/X-Ray"
+          film="$RUNNER_TEMP/movies/Night of the Living Dead (1968)"
+          mkdir -p "$film"
+          ffmpeg -loglevel error -ss 1200 -t 180 -i "$FILM" -c copy "$film/Night of the Living Dead (1968).mp4"
+
+      - name: Run X-Ray in Jellyfin
+        run: |
+          set -eu
+          "$RUNNER_TEMP/jellyfin/jellyfin" --datadir "$RUNNER_TEMP/jellyfin-data" --cachedir "$RUNNER_TEMP/jellyfin-cache" \
+            --logdir "$RUNNER_TEMP/jellyfin-logs" --ffmpeg "$(brew --prefix)/bin/ffmpeg" > "$RUNNER_TEMP/jellyfin-out.txt" 2>&1 &
+          python3 tests/server/end_to_end.py http://127.0.0.1:8096 "$RUNNER_TEMP/movies"
+
+      - name: Jellyfin's log
+        if: always()
+        run: |
+          grep -hE "XRay|X-Ray|OnnxRuntime|\[ERR\]|\[FTL\]" "$RUNNER_TEMP"/jellyfin-logs/log_*.log 2>/dev/null | tail -80 || true
+          tail -30 "$RUNNER_TEMP/jellyfin-out.txt" 2>/dev/null || true
