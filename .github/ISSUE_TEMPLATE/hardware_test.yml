@@ -1,0 +1,48 @@
+name: Hardware test
+description: Results of tools/hardware-test.sh on your machine
+labels: [hardware-test]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thanks for testing! Run `tools/hardware-test.sh` as described in TESTERS.md and paste the report below.
+  - type: input
+    id: build
+    attributes:
+      label: Build tested
+      description: A release such as 0.1.16, or the link to the test build.
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver
+      description: For example "Radeon RX 6750 XT, Mesa 24.0" or "RTX 3090, driver 580.95".
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: For example "Ubuntu 24.04, Docker 27" or "macOS 15 on an M1".
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The contents of xray-hardware-report.md. Please read it through first.
+      placeholder: "### X-Ray hardware test"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Anything odd you noticed, or how it compares with an earlier build.
+  - type: checkboxes
+    id: list
+    attributes:
+      label: Testers list
+      options:
+        - label: Add me to TESTERS.md, so builds that need my hardware can mention me.

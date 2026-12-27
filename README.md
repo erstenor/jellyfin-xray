@@ -71,7 +71,7 @@ not endorsed or certified by TMDB.
 | GPU | Reading the video | Recognising faces |
 |---|---|---|
 | Intel | GPU | GPU |
-| AMD | GPU, untested | CPU |
+| AMD | GPU (tested on a Radeon RX 6750 XT) | CPU |
 | NVIDIA | CPU | GPU, new and untested on a real card |
 
 X-Ray works without a GPU, only slower. Whatever the GPU can't do runs on the CPU. The table is for Linux: on Windows
@@ -98,11 +98,11 @@ CPU.
 On Windows, X-Ray ships ONNX Runtime (the library that runs the face models) built from Microsoft's source without
 telemetry, because Microsoft's own Windows build reports usage to Microsoft as it starts.
 
-**Help wanted:** if you have an NVIDIA or AMD card, please
-[open an issue](https://github.com/jobinlawrance/jellyfin-xray/issues) to say whether it works, with your card's model and
-the **Copy diagnostics** report. Pull requests that add face recognition on AMD cards (for example with MIGraphX) or
-NVIDIA video decoding (NVDEC) are very welcome. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and `FfmpegOptions.cs`
-in `src/XRay.Core`.
+**Help wanted:** GitHub's build machines have no GPU, so graphics cards are tested by volunteers. If you have an NVIDIA,
+AMD or Apple silicon machine, see [TESTERS.md](TESTERS.md): one script tests X-Ray on your hardware in a throwaway
+container and writes a report to paste back. Pull requests that add face recognition on AMD cards (for example with
+MIGraphX) or NVIDIA video decoding (NVDEC) are very welcome too. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and
+`FfmpegOptions.cs` in `src/XRay.Core`.
 
 ## Fix a wrong name
 
