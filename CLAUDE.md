@@ -57,6 +57,12 @@ Suggested solution layout: `XRay.Core` (pipeline, shared), `Jellyfin.Plugin.XRay
 - Do not add chapters or subtitle tracks for viewers, and never touch existing chapters or subtitles. A generated subtitle track is allowed **only as a development/debug aid**.
 - Other native clients (the official Android TV app, Infuse) get nothing in v1, which is accepted. Fladder was tried and dropped (pull request closed, December 2026).
 
+## Contributions
+
+- Process in `CONTRIBUTING.md`: an issue with the `accepted` label before a pull request (small fixes excepted), AI help disclosed in the template. `pull-request.yml` checks the description on `pull_request_target`, so it must never check out or run pull request code.
+- CI (`ci.yml`, `codeql.yml`) waits for the maintainer to approve runs from external contributors (repository setting). CodeRabbit reviews every pull request, guided by `.coderabbit.yaml`.
+- Dependabot leaves Jellyfin and ONNX Runtime packages alone: they're upgraded by hand, with the Windows and CUDA builds.
+
 ## Distribution and licence
 
 - Code licence: **GPL-3.0**.
