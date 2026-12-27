@@ -94,22 +94,30 @@ function choiceKey(): string {
     return `xray-off-${userId()}`;
 }
 
+/** Choices the browser could not save, by key. They last until the page is closed. */
+const unsaved = new Map<string, boolean>();
+
 function readChoice(): boolean {
+    const key = choiceKey();
+    const kept = unsaved.get(key);
+    if (kept !== undefined) return kept;
     try {
-        return localStorage.getItem(choiceKey()) !== null;
+        return localStorage.getItem(key) !== null;
     } catch {
-        // The browser blocks storage, so a choice only lasts until the page is closed.
-        return off;
+        return false;
     }
 }
 
 function toggle(): void {
     off = !off;
+    const key = choiceKey();
     try {
-        if (off) localStorage.setItem(choiceKey(), '1');
-        else localStorage.removeItem(choiceKey());
+        if (off) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+        unsaved.delete(key);
     } catch {
-        // As above.
+        // Storage is blocked or full.
+        unsaved.set(key, off);
     }
     update();
 }
