@@ -1,4 +1,5 @@
 using MediaBrowser.Controller.Library;
+using XRay.Core.Selection;
 
 namespace Jellyfin.Plugin.XRay.Analysis;
 
@@ -14,7 +15,9 @@ public enum TitleState
 /// <param name="Started">The full analysis has begun and will carry on from where it stopped.</param>
 /// <param name="AnalysedUtc">When the saved result was made.</param>
 /// <param name="ReadOnlyMedia">The result could not be saved next to the media.</param>
-public sealed record TitleOverview(Guid Id, string Title, TitleState State, bool Started, DateTime? AnalysedUtc, bool ReadOnlyMedia);
+/// <param name="Mode">What the admin's rules say: Full unless a tag or genre rule leaves it out or analyses only its voices.</param>
+/// <param name="Rule">The rule that decided, such as <c>tag "animated"</c>; null for Full.</param>
+public sealed record TitleOverview(Guid Id, string Title, TitleState State, bool Started, DateTime? AnalysedUtc, bool ReadOnlyMedia, TitleMode Mode = TitleMode.Full, string? Rule = null);
 
 /// <summary>Says which titles in the chosen libraries have X-Ray data, going by what is saved.</summary>
 public class LibraryOverview(AnalysisQueue queue, ResultStore store, ILibraryManager libraryManager)
@@ -23,16 +26,21 @@ public class LibraryOverview(AnalysisQueue queue, ResultStore store, ILibraryMan
     public async Task<IReadOnlyList<TitleOverview>> GetAsync(CancellationToken cancellationToken)
     {
         var titles = new List<TitleOverview>();
-        foreach (var item in queue.Titles(Plugin.Settings.LibraryIds))
+        var settings = Plugin.Settings;
+        var rules = settings.Rules();
+        foreach (var item in queue.Titles(settings.LibraryIds))
         {
             var result = await store.SummarizeAsync(item, cancellationToken).ConfigureAwait(false);
+            var decision = queue.Decide(item, rules);
             titles.Add(new TitleOverview(
                 item.Id,
                 libraryManager.Describe(item),
                 result is null ? TitleState.Waiting : result.Preview ? TitleState.Preview : TitleState.Analysed,
                 result is null or { Preview: true } && File.Exists(store.ProgressPath(item)),
                 result?.GeneratedAt.UtcDateTime,
-                await store.IsAwayFromMediaAsync(item, cancellationToken).ConfigureAwait(false)));
+                await store.IsAwayFromMediaAsync(item, cancellationToken).ConfigureAwait(false),
+                decision.Mode,
+                decision.Rule));
         }
 
         return titles;

@@ -9,6 +9,7 @@ using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.MediaEncoding;
 using XRay.Core.Diagnostics;
 using XRay.Core.Faces;
+using XRay.Core.Selection;
 using XRay.Core.Media;
 
 namespace Jellyfin.Plugin.XRay.Web;
@@ -50,6 +51,7 @@ public class DiagnosticsReport(
         Line(text, "TMDB key", string.IsNullOrWhiteSpace(settings.TmdbKey) ? (tmdbKey.Find(settings) is null ? "none" : "from the TMDb plugin") : "in X-Ray's settings");
         Line(text, "TMDb plugin's cast limit", Try(() => CastLimit(paths.PluginConfigurationsPath)));
         Line(text, "Minimum confidence", settings.MinConfidence.ToString(CultureInfo.InvariantCulture));
+        Line(text, "Rules", $"skip {settings.SkipTags.Length} tags and {settings.SkipGenres.Length} genres; voice only {settings.VoiceOnlyTags.Length} tags and {settings.VoiceOnlyGenres.Length} genres");
         Line(text, "Titles", await TryAsync(() => TitlesAsync(cancellationToken)).ConfigureAwait(false));
         Line(text, "Analysis", Run());
 
@@ -118,8 +120,10 @@ public class DiagnosticsReport(
     {
         var titles = await overview.GetAsync(cancellationToken).ConfigureAwait(false);
         var counts = titles.GroupBy(t => t.State).ToDictionary(g => g.Key, g => g.Count());
+        var waiting = titles.Count(t => t.State == TitleState.Waiting && t.Mode == TitleMode.Full);
         return $"{titles.Count} in all: {counts.GetValueOrDefault(TitleState.Analysed)} analysed, {counts.GetValueOrDefault(TitleState.Preview)} with a rough result only, "
-            + $"{counts.GetValueOrDefault(TitleState.Waiting)} waiting; {titles.Count(t => t.ReadOnlyMedia)} on read-only media";
+            + $"{waiting} waiting, {titles.Count(t => t.Mode == TitleMode.Skip)} skipped and {titles.Count(t => t.Mode == TitleMode.VoiceOnly)} voice only by rules; "
+            + $"{titles.Count(t => t.ReadOnlyMedia)} on read-only media";
     }
 
     private string Run()

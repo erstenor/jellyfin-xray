@@ -1,4 +1,5 @@
 using MediaBrowser.Model.Plugins;
+using XRay.Core.Selection;
 
 namespace Jellyfin.Plugin.XRay.Configuration;
 
@@ -15,4 +16,18 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Matches less certain than this (0 to 1) are hidden from viewers.</summary>
     public double MinConfidence { get; set; } = 0.4;
+
+    /// <summary>Titles with any of these tags (or whose series has them) are not analysed.</summary>
+    public string[] SkipTags { get; set; } = [];
+
+    /// <summary>Titles with any of these tags get only the audio analysed, once voice matching exists; until then, none.</summary>
+    public string[] VoiceOnlyTags { get; set; } = [];
+
+    /// <summary>Like <see cref="SkipTags"/>, by genre.</summary>
+    public string[] SkipGenres { get; set; } = [];
+
+    /// <summary>Like <see cref="VoiceOnlyTags"/>, by genre.</summary>
+    public string[] VoiceOnlyGenres { get; set; } = [];
+
+    public TitleRules Rules() => new(SkipTags, VoiceOnlyTags, SkipGenres, VoiceOnlyGenres);
 }
