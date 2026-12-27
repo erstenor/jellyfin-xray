@@ -3,13 +3,17 @@ using Microsoft.ML.OnnxRuntime;
 namespace XRay.Core.Faces;
 
 /// <summary>
-/// Loads an ONNX Runtime execution provider plugin, such as Intel's OpenVINO, into this process. The host decides
+/// Loads an ONNX Runtime execution provider plugin, such as Intel's OpenVINO or WebGPU, into this process. The host decides
 /// which library to supply, so the core carries no GPU dependency itself.
 /// </summary>
 internal static class GpuProvider
 {
     private static readonly Lock _lock = new();
     private static readonly HashSet<string> _registered = [];
+
+    /// <summary>A processor with graphics built in often sits beside a real card. WebGPU chooses between them by itself.</summary>
+    public static Dictionary<string, string> OptionsFor(OrtEpDevice device)
+        => device.EpName == "WebGpuExecutionProvider" ? new() { ["powerPreference"] = "high-performance" } : [];
 
     /// <summary>Returns the first GPU the library can use, or null if there is none.</summary>
     public static OrtEpDevice? FindDevice(string libraryPath)

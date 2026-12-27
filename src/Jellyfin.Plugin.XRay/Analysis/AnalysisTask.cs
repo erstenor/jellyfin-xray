@@ -440,44 +440,66 @@ public class AnalysisTask(
             }
             else
             {
-                try
+                var onNvidia = await TryGpuAsync("NVIDIA", async () =>
                 {
                     var libraries = await new CudaStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
                     var environment = new Dictionary<string, string>
                     {
                         ["LD_LIBRARY_PATH"] = libraries + (Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { Length: > 0 } path ? ":" + path : string.Empty)
                     };
-                    var onNvidia = await GpuFaceAnalyzer.StartAsync(program, models, libraries, () => new OnnxFaceAnalyzer(models), logger, cancellationToken, environment).ConfigureAwait(false);
-                    if (onNvidia.UsesGpu)
-                    {
-                        return onNvidia;
-                    }
-
-                    // It said why. An Intel GPU beside it is still better than the CPU.
-                    onNvidia.Dispose();
-                }
-                catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+                    return (libraries, environment);
+                }).ConfigureAwait(false);
+                if (onNvidia is not null)
                 {
-                    logger.LogWarning(ex, "NVIDIA GPU support could not be installed");
+                    return onNvidia;
                 }
             }
         }
 
-        if (renderNode is null || !RenderNodes.AnyMayBeIntel())
+        if (renderNode is not null && RenderNodes.AnyMayBeIntel()
+            && await TryGpuAsync("Intel", async () => (await new OpenVinoStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false), null))
+                .ConfigureAwait(false) is { } onIntel)
         {
-            logger.LogInformation("Recognising faces on the CPU: this needs an Intel or NVIDIA GPU, and none is usable");
-            return new OnnxFaceAnalyzer(models);
+            return onIntel;
         }
 
-        try
+        if (AmdGpus.Find(encoder.EncoderPath) is { } amd)
         {
-            var library = await new OpenVinoStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false);
-            return await GpuFaceAnalyzer.StartAsync(program, models, library, () => new OnnxFaceAnalyzer(models), logger, cancellationToken).ConfigureAwait(false);
+            if (amd.Problem is not null)
+            {
+                logger.LogWarning("Not recognising faces on the AMD card: {Problem}", amd.Problem);
+            }
+            else if (await TryGpuAsync("AMD", async () => (await new WebGpuStore(folder, http, logger, downloads).EnsureAsync(cancellationToken).ConfigureAwait(false), amd.Environment))
+                .ConfigureAwait(false) is { } onAmd)
+            {
+                return onAmd;
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+
+        logger.LogInformation("Recognising faces on the CPU: no Intel, NVIDIA or AMD GPU is usable");
+        return new OnnxFaceAnalyzer(models);
+
+        // Returns null after logging why, so that the next GPU can be tried.
+        async Task<IFaceAnalyzer?> TryGpuAsync(string make, Func<Task<(string Library, IReadOnlyDictionary<string, string>? Environment)>> install)
         {
-            logger.LogWarning(ex, "Intel GPU support could not be installed, recognising faces on the CPU");
-            return new OnnxFaceAnalyzer(models);
+            try
+            {
+                var (library, environment) = await install().ConfigureAwait(false);
+                var analyzer = await GpuFaceAnalyzer.StartAsync(program, models, library, () => new OnnxFaceAnalyzer(models), logger, cancellationToken, environment).ConfigureAwait(false);
+                if (analyzer.UsesGpu)
+                {
+                    logger.LogInformation("The GPU in use is {Make}'s", make);
+                    return analyzer;
+                }
+
+                analyzer.Dispose();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(ex, "{Make} GPU support could not be installed", make);
+            }
+
+            return null;
         }
     }
 

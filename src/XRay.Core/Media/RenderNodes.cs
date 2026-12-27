@@ -6,8 +6,11 @@ public static class RenderNodes
     private const string Intel = "0x8086";
 
     /// <summary>Paths such as <c>/dev/dri/renderD128</c>, in order.</summary>
-    public static IReadOnlyList<string> All(string devices = "/dev/dri")
-        => Directory.Exists(devices) ? Directory.GetFiles(devices, "renderD*").Order(StringComparer.Ordinal).ToList() : [];
+    /// <param name="folders">Whether to look for folders, as in <c>/sys/class/drm</c>, instead of devices.</param>
+    public static IReadOnlyList<string> All(string devices = "/dev/dri", bool folders = false)
+        => Directory.Exists(devices)
+            ? (folders ? Directory.GetDirectories(devices, "renderD*") : Directory.GetFiles(devices, "renderD*")).Order(StringComparer.Ordinal).ToList()
+            : [];
 
     /// <summary>
     /// Whether any GPU is Intel's, not just the one used for decoding: a machine may decode on another make and still
@@ -19,6 +22,10 @@ public static class RenderNodes
     /// <summary>Whether the node is known to be an NVIDIA card's.</summary>
     public static bool IsNvidia(string node, string details = "/sys/class/drm")
         => Vendor(Path.Combine(details, Path.GetFileName(node), "device", "vendor")) == "0x10de";
+
+    /// <summary>Whether the node is known to be an AMD card's.</summary>
+    public static bool IsAmd(string node, string details = "/sys/class/drm")
+        => Vendor(Path.Combine(details, Path.GetFileName(node), "device", "vendor")) == "0x1002";
 
     private static string? Vendor(string path)
     {

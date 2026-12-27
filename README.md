@@ -134,7 +134,7 @@ not endorsed or certified by TMDB.
 | GPU | Reading the video | Recognising faces |
 |---|---|---|
 | Intel (Linux) | GPU | GPU |
-| AMD (Linux) | GPU (tested on a Radeon RX 6750 XT) | CPU |
+| AMD (Linux) | GPU (tested on a Radeon RX 6750 XT) | GPU, new (tested on the same card) |
 | NVIDIA (Linux) | CPU | GPU, new and untested on a real card |
 | Apple silicon (Mac) | CPU; the GPU is planned ([#25](https://github.com/jobinlawrance/jellyfin-xray/issues/25)) | GPU and Neural Engine through CoreML: 1.8 times as fast as the CPU on an M1 Pro |
 | Rockchip RK3588, RK3568 (Linux) | CPU; the video engine (RKMPP) is planned ([#28](https://github.com/jobinlawrance/jellyfin-xray/issues/28)) | CPU |
@@ -158,6 +158,10 @@ services:
       - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
 ```
 
+**AMD** needs nothing installed when Jellyfin uses its own ffmpeg, which brings the card's Vulkan driver along. In Docker,
+pass the card to the container (`/dev/dri`), as for transcoding. The first time, X-Ray downloads ONNX Runtime's WebGPU
+library from NuGet, about 56 MB. If there is also an Intel GPU, that one recognises the faces.
+
 If something is missing, Jellyfin's log and the **Copy diagnostics** report say what, and faces are recognised on the
 CPU.
 
@@ -167,9 +171,9 @@ Microsoft's own build, which reports nothing there.
 
 **Help wanted:** GitHub's build machines have no GPU, so graphics cards are tested by volunteers. If you have an NVIDIA,
 AMD, Apple silicon or Rockchip machine, see [TESTERS.md](TESTERS.md): one script tests X-Ray on your hardware in a throwaway
-container and writes a report to paste back. Pull requests that add face recognition on AMD cards (for example with
-MIGraphX), NVIDIA video decoding (NVDEC) or Rockchip video decoding (RKMPP) are very welcome too. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and
-`FfmpegOptions.cs` in `src/XRay.Core`.
+container and writes a report to paste back. Pull requests that add NVIDIA video decoding (NVDEC) or Rockchip video
+decoding (RKMPP) are very welcome too. Start with `GpuFaceAnalyzer.cs`, `GpuProvider.cs` and `FfmpegOptions.cs` in
+`src/XRay.Core`.
 
 ## Fix a wrong name
 

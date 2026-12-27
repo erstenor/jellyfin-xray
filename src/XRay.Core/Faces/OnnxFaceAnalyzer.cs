@@ -86,7 +86,7 @@ public sealed class OnnxFaceAnalyzer : IFaceAnalyzer
             if (GpuProvider.FindDevice(providerLibrary) is { } device)
             {
                 analyzer = new OnnxFaceAnalyzer(
-                    models, threads, options => options.AppendExecutionProvider(OrtEnv.Instance(), [device], new Dictionary<string, string>()));
+                    models, threads, options => options.AppendExecutionProvider(OrtEnv.Instance(), [device], GpuProvider.OptionsFor(device)));
                 analyzer.WarmUp();
                 logger.LogInformation("Recognising faces on the GPU with {Provider}", device.EpName);
                 return analyzer;

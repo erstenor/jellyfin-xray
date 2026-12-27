@@ -51,6 +51,7 @@ public class DiagnosticsReport(
         Line(text, "GPUs", Try(Gpus));
         Line(text, "NVIDIA GPU support", Try(() => Nvidia(xray)));
         Line(text, "Apple GPU support", $"possible here: {YesNo(CoreMLSupport.IsSupported)}");
+        Line(text, "AMD GPU support", Try(() => Amd(xray)));
         Line(text, "Intel GPU support", $"possible here: {YesNo(OpenVinoStore.IsSupported)}; downloaded: {YesNo(Directory.Exists(Path.Combine(xray, "models")) && Directory.EnumerateDirectories(Path.Combine(xray, "models"), "openvino-*").Any())}");
         Line(text, "Face models downloaded", YesNo(Directory.Exists(Path.Combine(xray, "models")) && Directory.EnumerateFiles(Path.Combine(xray, "models"), "*.onnx").Any()));
         Line(text, "TMDB key", string.IsNullOrWhiteSpace(settings.TmdbKey) ? (tmdbKey.Find(settings) is null ? "none" : "from the TMDb plugin") : "in X-Ray's settings");
@@ -124,6 +125,11 @@ public class DiagnosticsReport(
 
         return $"{OverlayInjector.Registration}; {served}";
     }
+
+    private string Amd(string xray)
+        => AmdGpus.Find(mediaEncoder.EncoderPath) is { } card
+            ? $"{card.Problem ?? "usable"}; downloaded: {YesNo(WebGpuStore.IsInstalled(Path.Combine(xray, "models")))}"
+            : "no AMD card found";
 
     private static string Gpus()
     {

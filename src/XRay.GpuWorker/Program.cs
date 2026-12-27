@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Win32.SafeHandles;
 using XRay.Core.Faces;
@@ -33,15 +32,10 @@ try
     var models = new ModelPaths(args[0], args[1]);
     using var analyzer = cuda is not null
         ? OnnxFaceAnalyzer.TryCreateOnCuda(models, new StderrLogger())
-        : OnnxFaceAnalyzer.TryCreateOnGpu(models, args[2], NullLogger.Instance);
+        : OnnxFaceAnalyzer.TryCreateOnGpu(models, args[2], new StderrLogger());
     if (analyzer is null)
     {
-        // The CUDA path has already said why: the plugin reports the last line.
-        if (cuda is null)
-        {
-            Console.Error.WriteLine("No usable GPU found.");
-        }
-
+        // The logger has already said why: the plugin reports the last line.
         return 1;
     }
 
